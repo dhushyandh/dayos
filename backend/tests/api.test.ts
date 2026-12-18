@@ -96,7 +96,7 @@ test("every operation calls the fixed Flash endpoint with bounded generation and
       called = true;
       assert.match(
         String(url),
-        /googleapis.com\/v1beta\/models\/gemini-3\.6-flash:generateContent$/,
+        /googleapis.com\/v1beta\/models\/gemini-3\.5-flash-lite:generateContent$/,
       );
       assert.equal(
         new Headers(init?.headers).get("x-goog-api-key"),
@@ -146,6 +146,28 @@ test("blocked, truncated and upstream errors never echo prompts or keys", async 
     assert.equal(res.status, code);
     assert.doesNotMatch(await res.text(), /Private|secret/);
   }
+});
+test("provider diagnostics reveal only the status code to an authorized request", async () => {
+  for (const providerStatus of [400, 401, 403, 404, 429, 500]) {
+    const res = await handler(
+      env,
+      async () =>
+        new Response(
+          JSON.stringify({ error: env.GEMINI_API_KEY + input.text }),
+          { status: providerStatus },
+        ),
+    )(req());
+    assert.equal(res.status, providerStatus === 429 ? 429 : 502);
+    assert.deepEqual(await res.json(), {
+      error: providerStatus === 429 ? "limit" : "unavailable",
+      providerStatus,
+    });
+  }
+  const malformed = await handler(env, async () =>
+    Response.json({ candidates: [{ finishReason: "STOP" }] }),
+  )(req());
+  assert.equal(malformed.status, 502);
+  assert.deepEqual(await malformed.json(), { error: "unavailable" });
 });
 test("concurrent requests cannot oversubscribe the provider slots", async () => {
   let release!: (r: Response) => void;

@@ -259,9 +259,7 @@ function Start({ last }: { last?: Session }) {
         <Button
           quiet
           label={
-            notify
-              ? "Completion alert on · turn off"
-              : "Enable completion alert"
+            notify ? "Completion alert on · turn off" : "Add a completion alert"
           }
           onPress={async () => {
             if (notify) return enable(false);

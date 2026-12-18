@@ -13,8 +13,15 @@ import {
   useColors,
 } from "../../shared/ui";
 import { appointment } from "../../core/work";
+import { useNotificationAccess } from "../../shared/useNotificationAccess";
 import { useState } from "react";
-import { Pressable, View, Alert, useWindowDimensions } from "react-native";
+import {
+  Pressable,
+  View,
+  Alert,
+  Linking,
+  useWindowDimensions,
+} from "react-native";
 import { commitTime } from "../../core/timeInput";
 import { useSession, useSheet, localDay } from "../../core/session";
 import {
@@ -154,9 +161,13 @@ export function TodayEvents({ day }: { day: string }) {
 export function Calendar({
   today,
   initial = "",
+  onSelect,
+  initialView = "Month",
 }: {
   today: string;
   initial?: string;
+  onSelect?: (day: string) => void;
+  initialView?: "Day" | "Month";
 }) {
   const style = useStyle(),
     monday = (d: string) => weekStart(d, style.first_day);
@@ -165,9 +176,13 @@ export function Calendar({
     } = useSession(),
     editor = useSheet((s) => s.editor),
     c = useColors();
-  const [picked, pick] = useState(initial),
+  const [picked, setPicked] = useState(initial),
+    pick = (date: string) => {
+      setPicked(date);
+      onSelect?.(date);
+    },
     day = picked || today,
-    [view, choose] = useState("Month"),
+    [view, choose] = useState<string>(initialView),
     [search, find] = useState(""),
     [open, toggle] = useState(false),
     [jump, type] = useState("");
@@ -373,6 +388,7 @@ export function EventForm({ done }: { done: () => void }) {
     ),
     { step, openStep, back: goBack } = useSheet(),
     [error, warn] = useState("");
+  const access = useNotificationAccess(d.offsets.length > 0);
   const [timed, timing] = useState(!!d.starts);
   const wide = useWindowDimensions().width >= 560;
   if (target && !prior) return <Type>Event no longer available.</Type>;
@@ -408,6 +424,26 @@ export function EventForm({ done }: { done: () => void }) {
       warn(message(e));
     }
   }
+  const permissionControl = d.offsets.length > 0 &&
+    access !== "checking" &&
+    access !== "granted" && (
+      <Button
+        quiet
+        label={
+          access === "blocked" ? "Open Android settings" : "Allow notifications"
+        }
+        onPress={async () => {
+          try {
+            warn("");
+            if (access === "blocked") return await Linking.openSettings();
+            if (!(await reminders()))
+              warn("Notifications are off. Check Android settings.");
+          } catch {
+            warn("Check notification settings.");
+          }
+        }}
+      />
+    );
   if (step)
     return (
       <>
@@ -440,20 +476,8 @@ export function EventForm({ done }: { done: () => void }) {
             })
           }
         />
-        {!!d.offsets.length && (
-          <Button
-            quiet
-            label="Allow notifications"
-            onPress={async () => {
-              try {
-                if (!(await reminders()))
-                  warn("Notifications are off. Check Android settings.");
-              } catch {
-                warn("Check notification settings.");
-              }
-            }}
-          />
-        )}
+        {permissionControl}
+        {!!error && <Type tone="accent">{error}</Type>}
         <Type>Colour</Type>
         <Choices
           values={colours}
@@ -556,6 +580,7 @@ export function EventForm({ done }: { done: () => void }) {
       {!!d.offsets.length && (
         <Type tone="sub">Reminders · {d.offsets.join(", ")}</Type>
       )}
+      {permissionControl}
       {!!error && <Type tone="accent">{error}</Type>}
       {prior && (
         <Button

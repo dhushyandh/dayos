@@ -1,3 +1,11 @@
+# DayOS · Daily planning and shared notification permission · December 18, 2026
+
+Agenda retains calendar selections and creates events, tasks and habits for that date. Task titles open details, checkboxes change completion, and due-day reminders are on the main editor. Habit names open history separately from logging. The day view reads the relevant habit rules and logs in one query. Goal cards open the exact goal, with allocation presets that require confirmation.
+
+Permission requests now check Android first, share in-flight requests and respect blocked status. Setup, events and alert settings observe the OS grant and refresh on resume. Per-record reminder times and existing muted categories are preserved.
+
+Local verification passed with 220 mobile tests, TypeScript, ESLint, storage, SQLCipher, alignment fixtures and release configuration. No database or backup format changes. Physical Android permission, delivery, layout and interaction checks are pending as documented in TESTING.md. No merge, build or OTA release.
+
 # DayOS · Welcome sign-in candidate · December 18, 2026
 
 One optional Continue with Google action preserves the original setup and restore paths. A proof-bound, encrypted, one-time handoff prefills editable details. Settings connects the owner independently of the Write Assist toggle without changing local profile data. SQLCipher schema, portable archive, biometric controls and OTA configuration are unchanged.

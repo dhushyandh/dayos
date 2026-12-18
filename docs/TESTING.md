@@ -174,3 +174,14 @@ Native signing, device acceptance and the live provider checks are outstanding. 
 - On a fresh test installation verify the original setup and restore paths and the single new Continue with Google action in light and dark themes. Cancel Google and verify both original paths still work.
 - With the allowed Google account, return warm and after Android process death. Verify the existing first profile step opens once, both fields are editable and an invalid email cannot advance. Change both, complete onboarding offline and reopen. Verify the local changes persist, AI stays off, and the signed-in identity remains independent.
 - On an existing locked installation, connect from More → General with suggestions disabled. Verify no setup, profile change or bypass of PIN or biometric protection. Test logout, revoked sessions, expired sessions, airplane mode and reconnect. Check that no credentials appear in portable backups or diagnostic logs.
+
+## Daily workflows and shared Android permission
+
+Use a signed Android build and a separate test installation for first-run permission tests. Preserve the original installation and its records.
+
+1. Grant notifications during setup. Add a scheduled task, an event with multiple offsets, a counted habit, a focus completion alert, a goal and a budget alert. Expect no further Android requests or event permission buttons. A reminder time belongs to its record. Granting permission should never schedule an alert for every record.
+2. Deny the initial request on a fresh test device. Check that local planning works. Grant access from Android settings and resume DayOS. Confirm the permission label updates, then revoke externally and check it again. Respect quiet hours, global pause and individually muted categories through every change. Check delivery and tapping each notification on hardware.
+3. Choose another date in Calendar, return to Agenda and create an event, task and weekly habit. Confirm the date on every form, including when the day already has items. Open all tasks for that date. Tap a task title for details, its edit action for the editor, then its checkbox to complete and reopen. Check recurring history and that no unrelated date is modified.
+4. Tap a habit name to see history. Log, undo and finish a counted habit. Confirm target edits preserve the logged target. Future check-ins must be unavailable.
+5. With multiple goals, open the featured one and verify the account and target. Try a suggested amount without submitting, then contribute and withdraw. Verify allocations, available funds, hidden amounts, unchanged ledger balance and protection against rapid repeated submission.
+6. Repeat the navigation at 320, 360, 390 and 430 dp with large fonts, in both themes and airplane mode. Compare against stored records after restart.

@@ -2,7 +2,7 @@ import { InputError } from "../core/ledger";
 import { login, onWelcomeLogin } from "../core/aiSession";
 import { validProfileEmail } from "../core/local";
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { View, Linking } from "react-native";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Brand, brand } from "../shared/Brand";
 import { AccountInput, Connection, initialize, Owner } from "../core/database";
@@ -15,6 +15,7 @@ import {
   accountTypes,
 } from "../core/schema";
 import { BiometricButton } from "../shared/BiometricButton";
+import { useNotificationAccess } from "../shared/useNotificationAccess";
 import { reminders } from "../core/device";
 import {
   FormGroup,
@@ -112,7 +113,7 @@ export function Setup({
   const [step, go] = useState(0),
     [error, warn] = useState(""),
     [busy, wait] = useState(false),
-    [enabled, setEnabled] = useState(false);
+    access = useNotificationAccess(step === 3);
   const { control, setValue } = useForm<Profile>({
     defaultValues: {
       name: "",
@@ -167,8 +168,8 @@ export function Setup({
     wait(true);
     warn("");
     try {
-      if (await reminders()) setEnabled(true);
-      else
+      if (access === "blocked") return await Linking.openSettings();
+      if (!(await reminders()))
         warn("Notifications are off. You can enable them in Android settings.");
     } catch {
       warn("This option is unavailable. You can continue without it.");
@@ -297,8 +298,16 @@ export function Setup({
             </Type>
             <Button
               quiet
-              disabled={busy || enabled}
-              label={enabled ? "Notifications enabled" : "Allow notifications"}
+              disabled={busy || access === "granted" || access === "checking"}
+              label={
+                access === "granted"
+                  ? "Notifications enabled for DayOS"
+                  : access === "checking"
+                    ? "Checking notifications…"
+                    : access === "blocked"
+                      ? "Open Android settings"
+                      : "Allow notifications"
+              }
               onPress={() => permission()}
             />
             <Type tone="sub">

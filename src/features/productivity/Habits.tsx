@@ -22,6 +22,7 @@ import {
   Flame,
   Check,
   Plus,
+  Minus,
   Circle,
 } from "lucide-react-native";
 import Svg, { Circle as Arc } from "react-native-svg";
@@ -32,6 +33,7 @@ import {
   HabitDraft,
   saveHabit,
   habits,
+  habitDay,
   timeline,
   logHabit,
   changeHabit,
@@ -46,7 +48,7 @@ import {
 import { preferences } from "../../core/focus";
 import { colours } from "../../core/tasks";
 import { plus, endOfMonth } from "../../core/planning";
-import { message, shift } from "../../core/ledger";
+import { dateValid, message, shift } from "../../core/ledger";
 import { reminders } from "../../core/device";
 const icons = {
   Book: BookOpen,
@@ -102,21 +104,25 @@ export function Meter({ value, total }: { value: number; total: number }) {
 }
 export function HabitForm({
   prior,
+  initialDay,
   done,
 }: {
   prior?: Habit;
+  initialDay?: string;
   done: () => void;
 }) {
   const {
     c: { sql },
     refresh,
   } = useSession();
-  const [d, set] = useState<HabitDraft>(() => prior ?? blankHabit(today())),
+  const [d, set] = useState<HabitDraft>(
+      () => prior ?? blankHabit(initialDay || today()),
+    ),
     [count, setCount] = useState((prior?.target ?? 1) > 1),
     [amount, type] = useState(String(prior?.target || 1)),
     [error, warn] = useState("");
   function patch(change: Partial<HabitDraft>) {
-    set({ ...d, ...change });
+    set((old) => ({ ...old, ...change }));
     warn("");
   }
   function save() {
@@ -174,7 +180,9 @@ export function HabitForm({
           patch({
             frequency,
             weekdays:
-              frequency === "Weekly" ? 1 << weekday(today()) : d.weekdays,
+              frequency === "Weekly"
+                ? 1 << weekday(!prior && dateValid(d.start) ? d.start : today())
+                : d.weekdays,
           })
         }
       />
@@ -262,6 +270,21 @@ function Log({ h, r }: { h: Habit; r: Progress }) {
   }
   return (
     <Row>
+      {r.amount > 0 && !r.done && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={"Undo one " + h.name}
+          style={{
+            width: 44,
+            height: 48,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+          onPress={() => change("undo")}
+        >
+          <Minus size={20} color={color} />
+        </Pressable>
+      )}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={(r.done ? "Undo " : "Log ") + h.name}
@@ -278,9 +301,6 @@ function Log({ h, r }: { h: Habit; r: Progress }) {
       >
         <Icon color={color} size={22} />
       </Pressable>
-      {r.amount > 0 && !r.done && (
-        <Button quiet label="Undo" onPress={() => change("undo")} />
-      )}
     </Row>
   );
 }
@@ -314,6 +334,9 @@ function HabitRow({ h, r, open }: { h: Habit; r: Progress; open: () => void }) {
               : h.frequency}
           {h.reminder ? " · " + clockText(h.reminder, layout.clock) : ""}
         </Type>
+        {r.target > 1 && h.status === "Active" && (
+          <Meter value={r.amount} total={r.target} />
+        )}
       </Pressable>
       <Log h={h} r={r} />
     </View>
@@ -322,10 +345,9 @@ function HabitRow({ h, r, open }: { h: Habit; r: Progress; open: () => void }) {
 export function TodayHabits({ day }: { day: string }) {
   const { sql } = useHabits(),
     editor = useSheet((s) => s.editor);
-  const rows = habits(sql)
-    .filter((h) => h.status === "Active")
-    .map((h) => ({ h, r: timeline(sql, h.id).at(day) }))
-    .filter((x) => x.r.target);
+  const rows = habitDay(sql, day)
+    .filter((r) => r.habit.status === "Active" && r.target)
+    .map(({ habit: h, ...r }) => ({ h, r }));
   if (!rows.length) return null;
   const done = rows.filter((x) => x.r.done).length;
   return (
@@ -545,9 +567,8 @@ export function Habits() {
   const { sql, act } = useHabits(),
     { target, initialDay, editor, show } = useSheet();
   const t = today(),
-    list = habits(sql),
-    h = list.find((x) => x.id === target);
-  const rows = list.map((h) => ({ h, r: timeline(sql, h.id).at(t) }));
+    rows = habitDay(sql, t).map(({ habit: h, ...r }) => ({ h, r })),
+    h = rows.find((x) => x.h.id === target)?.h;
   const due = rows.filter((x) => x.h.status === "Active" && x.r.target),
     done = due.filter((x) => x.r.done).length;
 
@@ -610,11 +631,11 @@ export function Habits() {
 }
 export function HabitEditor({ done }: { done: () => void }) {
   const { sql } = useHabits(),
-    target = useSheet((s) => s.target);
+    { target, initialDay } = useSheet();
   const prior = target ? habits(sql).find((h) => h.id === target) : undefined;
   return target && !prior ? (
     <Type>Habit unavailable.</Type>
   ) : (
-    <HabitForm prior={prior} done={done} />
+    <HabitForm initialDay={initialDay} prior={prior} done={done} />
   );
 }

@@ -10,6 +10,8 @@ jest.mock("../src/core/aiSession", () => ({
 jest.mock("../src/core/device", () => ({
   verify: jest.fn(),
   reminders: jest.fn(),
+  notificationAccess: async () => "ask",
+  subscribeAccess: () => () => {},
 }));
 jest.mock("../src/core/database", () => ({ initialize: jest.fn() }));
 jest.mock("expo-haptics", () => ({ selectionAsync: async () => {} }));

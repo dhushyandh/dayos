@@ -174,7 +174,35 @@ export async function openEnrollment() {
   }
   return false;
 }
-export async function reminders() {
-  await channels();
-  return (await Notifications.requestPermissionsAsync()).granted;
+export type Access = "granted" | "ask" | "blocked";
+const subscribers = new Set<(value: Access) => void>();
+export function subscribeAccess(fn: (value: Access) => void) {
+  subscribers.add(fn);
+  return () => {
+    subscribers.delete(fn);
+  };
+}
+function permissionState(p: {
+  granted: boolean;
+  canAskAgain?: boolean;
+}): Access {
+  return p.granted ? "granted" : p.canAskAgain === false ? "blocked" : "ask";
+}
+export async function notificationAccess() {
+  return permissionState(await Notifications.getPermissionsAsync());
+}
+let permissionRequest: Promise<boolean> | undefined;
+async function ensurePermission() {
+  let state = await notificationAccess();
+  if (state === "ask") {
+    await channels();
+    state = permissionState(await Notifications.requestPermissionsAsync());
+  }
+  for (const update of subscribers) update(state);
+  return state === "granted";
+}
+export function reminders() {
+  return (permissionRequest ??= ensurePermission().finally(() => {
+    permissionRequest = undefined;
+  }));
 }

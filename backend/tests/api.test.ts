@@ -1,0 +1,122 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { handler } from "../api/write.ts";
+import { actions } from "../contract.ts";
+const env = {
+  WRITE_ENABLED: "true",
+  GEMINI_API_KEY: "server-secret",
+  WRITE_DAILY_CAP: "10",
+};
+const input = {
+  action: "Translate",
+  context: "Note",
+  tone: "Natural",
+  language: "Tamil",
+  text: "Private draft",
+};
+const req = (v: unknown = input, ip = "192.0.2.1") =>
+  new Request("https://example.org/api/write", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-vercel-forwarded-for": ip,
+    },
+    body: JSON.stringify(v),
+  });
+const good = async () =>
+  Response.json({
+    candidates: [
+      {
+        finishReason: "STOP",
+        content: {
+          parts: [{ thought: true, text: "internal" }, { text: "வணக்கம்" }],
+        },
+      },
+    ],
+  });
+test("strict input and fail-closed configuration", async () => {
+  const run = handler(env, good);
+  assert.equal((await handler({}, good)(req())).status, 503);
+  assert.equal(
+    (await handler({ ...env, WRITE_DAILY_CAP: "0" }, good)(req())).status,
+    503,
+  );
+  assert.equal((await run(req(input, ""))).status, 403);
+  assert.equal((await run(new Request("https://example.org"))).status, 405);
+  assert.equal(
+    (await run(new Request("https://example.org", { method: "POST" }))).status,
+    415,
+  );
+  for (const change of [
+    { text: " " },
+    { text: "x".repeat(2401) },
+    { text: "x".repeat(16001) },
+    { profile: "p" },
+    { action: "bad" },
+    { language: "bad" },
+    { tone: "bad" },
+    { context: "bad" },
+  ]) {
+    assert.equal(
+      (await handler(env, good)(req({ ...input, ...change }))).status,
+      400,
+    );
+  }
+});
+test("every operation calls the fixed Flash endpoint with bounded generation and returns final text only", async () => {
+  for (const action of actions) {
+    let called = false;
+    const run = handler(env, async (url, init) => {
+      called = true;
+      assert.match(
+        String(url),
+        /googleapis.com\/v1beta\/models\/gemini-3\.6-flash:generateContent$/,
+      );
+      assert.equal(
+        new Headers(init?.headers).get("x-goog-api-key"),
+        env.GEMINI_API_KEY,
+      );
+      const data = JSON.parse(String(init?.body));
+      assert.equal(data.contents[0].parts[0].text, input.text);
+      assert.equal(data.generationConfig.maxOutputTokens, 768);
+      assert.equal(data.generationConfig.candidateCount, 1);
+      return good();
+    });
+    const res = await run(req({ ...input, action }));
+    assert.ok(called);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("cache-control")!, /no-store/);
+    assert.deepEqual(await res.json(), { text: "வணக்கம்" });
+  }
+});
+test("rate windows and per-instance budget include retries", async () => {
+  let now = 0;
+  const run = handler({ ...env, WRITE_DAILY_CAP: "6" }, good, () => now);
+  for (let i = 0; i < 5; i++) assert.equal((await run(req())).status, 200);
+  assert.equal((await run(req())).status, 429);
+  now += 60000;
+  assert.equal((await run(req())).status, 200);
+  assert.equal((await run(req(input, "192.0.2.2"))).status, 429);
+  now += 86400000;
+  assert.equal((await run(req())).status, 200);
+});
+test("blocked, truncated and upstream errors never echo prompts or keys", async () => {
+  for (const [code, send] of [
+    [
+      502,
+      async () => {
+        throw Error(input.text);
+      },
+    ],
+    [429, async () => new Response(env.GEMINI_API_KEY, { status: 429 })],
+    [
+      422,
+      async () =>
+        Response.json({ candidates: [{ finishReason: "MAX_TOKENS" }] }),
+    ],
+  ] as const) {
+    const res = await handler(env, send)(req());
+    assert.equal(res.status, code);
+    assert.doesNotMatch(await res.text(), /Private|secret/);
+  }
+});

@@ -13,7 +13,7 @@ node tests/release.cjs --native
 sed -i "s/applicationId 'in.dayos.personal'/applicationId 'in.dayos.personal.biometricqa'/" android/app/build.gradle
 grep -q "applicationId 'in.dayos.personal.biometricqa'" android/app/build.gradle
 sed -i 's/>DayOS<\//>DayOS Biometric QA<\//' android/app/src/main/res/values/strings.xml
-(cd android && ./gradlew --no-daemon -Pandroid.builder.sdkDownload=false :app:assembleRelease)
+(cd android && ./gradlew --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a,armeabi-v7a -Pandroid.builder.sdkDownload=false :app:assembleRelease)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export QA_PASSWORD="$(openssl rand -hex 20)"

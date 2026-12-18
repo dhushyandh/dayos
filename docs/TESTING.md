@@ -185,3 +185,14 @@ Use a signed Android build and a separate test installation for first-run permis
 4. Tap a habit name to see history. Log, undo and finish a counted habit. Confirm target edits preserve the logged target. Future check-ins must be unavailable.
 5. With multiple goals, open the featured one and verify the account and target. Try a suggested amount without submitting, then contribute and withdraw. Verify allocations, available funds, hidden amounts, unchanged ledger balance and protection against rapid repeated submission.
 6. Repeat the navigation at 320, 360, 390 and 430 dp with large fonts, in both themes and airplane mode. Compare against stored records after restart.
+
+## Workspace data maintenance
+
+Use a **disposable** installation or a verified external encrypted backup, not personal records.
+
+1. Open More → General → Sample data on an empty workspace. Cancel the confirmation and verify nothing changes. Confirm Add sample data; inspect Today, Finance (calendar/chart, transfers, budgets, goals and bill/debt plans), Planner (inbox, overdue, upcoming, completed, recurrence), Notes/journal, Habits/Focus and Workspace (client, freelance, application and learning). Records must persist after restart and airplane mode.
+2. Edit a sample record, complete a task, contribute to a savings goal, add a reminder and make a backup using the existing workflows. No duplicate sample load, automatic payment, AI call or automatic per-record reminder should occur.
+3. More → Storage → Clear data: cancel, enter an incorrect confirmation, and verify that records remain intact. Back up first if needed. If the journal is protected, cancel biometric verification and ensure the operation stops.
+4. Type CLEAR, confirm the destructive action, unlock again if configured and verify empty records, search, attachments, history, jobs and active timer. Confirm native pending and delivered reminders no longer reference removed records. Existing daily reminder preferences may schedule new generic summaries.
+5. Confirm profile/avatar, appearance, notification permission/preferences, Google session, PIN, journal lock and backup history remain unchanged; restore a verified archive and confirm records reappear. Reload sample data after clearing and test a second clear.
+6. Repeat with light/dark mode and large fonts. Clearing is logical deletion inside SQLCipher, not a secure device wipe or removal of external backups.

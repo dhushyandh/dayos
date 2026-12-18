@@ -1,3 +1,4 @@
+import { SampleDataSettings, ClearDataSettings } from "./WorkspaceData";
 import { UpdateSettings } from "./Updates";
 import { endpoint, errors as writingErrors } from "../core/writing";
 import { WritingField, WriteAccessSettings } from "../shared/WriteAssist";
@@ -411,6 +412,7 @@ export function Settings({
           label="Event reminder defaults"
           onPress={() => show("Alert preferences")}
         />
+        <SampleDataSettings />
       </>
     );
   if (group === "Privacy")
@@ -476,6 +478,7 @@ export function Settings({
             )
           }
         />
+        <ClearDataSettings />
       </>
     );
   }

@@ -1,3 +1,4 @@
+import { Deck, Insight, Trend, Ring } from "../../shared/Visuals";
 import {
   useStyle,
   Button,
@@ -389,10 +390,62 @@ export function Insights() {
     tasks = data.tasks;
   return (
     <>
-      <Type tone="accent" kind="label">
-        FOCUS TIME · HH:MM:SS
-      </Type>
-      <Type kind="hero">{display(data.ms).padStart(8, "00:")}</Type>
+      <Deck
+        label="weekly insight"
+        pages={[
+          <Insight
+            key="focus"
+            title="Focus time · HH:MM:SS"
+            tone={1}
+            metric={display(data.ms).padStart(8, "00:")}
+            detail="Study and work this week"
+          >
+            <Trend
+              label="Daily focus time"
+              values={data.rows.map((r) => r.ms)}
+              color="#dfedbf"
+              area
+            />
+          </Insight>,
+          <Insight
+            key="tasks"
+            title="Tasks completed"
+            tone={2}
+            metric={String(data.completed)}
+            detail="Daily completions this week"
+          >
+            <Trend
+              label="Completed tasks by day"
+              values={data.rows.map((r) => r.tasks)}
+              color="#f0d0eb"
+            />
+          </Insight>,
+          <Insight
+            key="habits"
+            title="Weekly habits"
+            tone={3}
+            metric={data.done + " of " + data.scheduled}
+            detail={
+              data.scheduled
+                ? "Scheduled through today"
+                : "No habits scheduled yet"
+            }
+          >
+            <Ring
+              size={78}
+              slices={[
+                {
+                  start: 0,
+                  length: data.scheduled
+                    ? (100 * data.done) / data.scheduled
+                    : 0,
+                  color: "#addcde",
+                },
+              ]}
+            />
+          </Insight>,
+        ]}
+      />
       <Type>
         Week of {data.rows[0]!.day} · Today {display(data.today.ms)}
       </Type>

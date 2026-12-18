@@ -1,3 +1,4 @@
+import { monthlyActivity } from "../src/core/spending";
 import { TransactionForm } from "../src/features/finance/TransactionForm";
 import { reminders, checklist, schedule } from "../src/core/dashboard";
 import {
@@ -526,4 +527,45 @@ test("cold start and resume honor biometrics independently of a PIN", () => {
   changePin(sql, "", "398412");
   expect(requiresUnlock(policy(sql), false)).toBe(true);
   expect(verifyPin(sql, "398412")).toBe(true);
+});
+
+test("daily purchases exclude income, retain refund days and compare equal periods", () => {
+  sql.execSync(`INSERT INTO ledger VALUES('r',0,0,'Refund',350,'a',NULL,NULL,'Cash','2026-12-15','13:00','','');
+ INSERT INTO ledger VALUES('i',0,0,'Income',200,'a',NULL,NULL,'Cash','2026-12-16','13:00','','');
+ INSERT INTO ledger VALUES('prev',0,0,'Expense',100,'a',NULL,NULL,'Cash','2026-11-18','13:00','','');
+ INSERT INTO ledger VALUES('later',0,0,'Expense',100,'a',NULL,NULL,'Cash','2026-11-19','13:00','','');
+ INSERT INTO ledger VALUES('future',0,0,'Expense',700,'a',NULL,NULL,'Cash','2026-12-19','13:00','','');`);
+  const d = monthlyActivity(sql, "2026-12", "2026-12-18", "Monday");
+  expect(d.cells[14]).toMatchObject({
+    slot: 15,
+    gross: 350n,
+    refund: 350n,
+    intensity: 0.5,
+  });
+  expect(d).toMatchObject({
+    free: 17,
+    streak: 3,
+    elapsed: 18,
+    net: 0n,
+    change: -100n,
+  });
+  sql.execSync("DELETE FROM ledger WHERE id='r'");
+  expect(monthlyActivity(sql, "2026-12", "2026-12-18", "Sunday").change).toBe(
+    250n,
+  );
+});
+test("empty leap month, zero baseline, first weekday and local card colour", () => {
+  const leap = monthlyActivity(sql, "2024-02", "2026-12-18", "Sunday");
+  expect(leap.cells).toHaveLength(29);
+  expect(leap.cells[0]).toMatchObject({ slot: 4, intensity: 0 });
+  expect(leap.hasData).toBe(false);
+  expect(leap.change).toBeNull();
+  expect(monthlyActivity(sql, "2027-01", "2026-12-18", "Monday")).toMatchObject(
+    { elapsed: 0, streak: 0, free: 0 },
+  );
+  saveLocal(sql, { ...local(sql), walletColors: { a: 3 } });
+  expect(local(sql).walletColors).toEqual({ a: 3 });
+  expect(() =>
+    saveLocal(sql, { ...local(sql), walletColors: { a: 5 } }),
+  ).toThrow();
 });

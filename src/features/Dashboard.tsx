@@ -298,7 +298,7 @@ export function TabsRow({
               flexBasis: small ? "44%" : "auto",
               flexDirection: "row",
               gap: 4,
-              minHeight: 42,
+              minHeight: 44,
               paddingHorizontal: 5,
               backgroundColor: x === current ? "#503628" : c.paper,
               borderRadius: 23,
@@ -311,6 +311,7 @@ export function TabsRow({
               font="Bold"
               color={x === current ? "#fff7ef" : c.ink}
               size={width > 370 ? 14 : 12}
+              style={{ flexShrink: 1, textAlign: "center" }}
             >
               {x}
             </Label>
@@ -363,7 +364,7 @@ export function Balance({
       onLayout={(e) => set(e.nativeEvent.layout.width)}
       style={{
         backgroundColor: "#48342b",
-        borderRadius: 19,
+        borderRadius: 23,
         paddingHorizontal: 16,
         paddingVertical: 12,
         overflow: "hidden",
@@ -463,7 +464,8 @@ export function Balance({
               key={i}
               style={{
                 flex: vertical ? undefined : 1,
-                flexDirection: vertical ? "row" : "column",
+                flexDirection:
+                  vertical && width > 275 * fontScale ? "row" : "column",
                 justifyContent: "space-between",
                 borderLeftWidth: !vertical && i ? 1 : 0,
                 borderColor: "#ffffff55",
@@ -527,25 +529,26 @@ export function Actions({ finance = false }: { finance?: boolean }) {
           accessibilityRole="button"
           key={title}
           onPress={() => show(mode)}
-          style={{
-            ...shadow,
+          style={({ pressed }) => ({
+            opacity: pressed ? 0.67 : 1,
+
             ...center,
             flexGrow: 1,
             flexBasis:
               width < (finance ? 331 : 285) * fontScale ? "44%" : "20%",
-            backgroundColor: c.paper,
+
             borderRadius: 15,
-            paddingVertical: 8,
-            gap: 4,
-          }}
+            paddingVertical: 4,
+            gap: 6,
+          })}
         >
           <View
             style={{
               ...center,
-              width: 37,
-              height: 31,
+              width: 48,
+              height: 48,
               backgroundColor: color + "1d",
-              borderRadius: 14,
+              borderRadius: 24,
             }}
           >
             <Icon color={color} size={22} />
@@ -1109,9 +1112,9 @@ export function Dashboard({
   const tile = {
     ...shadow,
     backgroundColor: c.paper,
-    borderRadius: wide ? 16 : 13,
-    padding: wide ? 12 : 9,
-    gap: wide ? 7 : 6,
+    borderRadius: wide ? 20 : 18,
+    padding: wide ? 14 : 12,
+    gap: wide ? 9 : 8,
   };
   return (
     <SafeAreaView

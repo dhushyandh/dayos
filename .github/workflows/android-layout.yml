@@ -1,0 +1,67 @@
+name: DayOS Android layouts
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/android-layout.yml
+      - scripts/android-layout.ts
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Provision native dependencies using only existing runner licenses
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358" "ndk;27.1.12297006" "cmake;3.22.1" </dev/null
+          test -f "$ANDROID_HOME/ndk/28.2.13676358/source.properties"
+      - run: npm ci
+      - name: Assemble the isolated QA app for emulator and ARM64
+        run: |
+          sed 's/arm64-v8a,armeabi-v7a/arm64-v8a,x86_64/' scripts/biometric-apk.sh > scripts/layout-apk.sh
+          bash scripts/layout-apk.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: DayOS-Layout-QA
+          path: release-artifacts/DayOS-Biometric-QA.apk
+          if-no-files-found: error
+          retention-days: 7
+  layouts:
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v6
+        with:
+          name: DayOS-Layout-QA
+      - name: Exercise real Android views on a fresh API 35 emulator
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sdkmanager --install "system-images;android-35;google_apis;x86_64" "emulator" </dev/null
+          echo no | avdmanager create avd -n layout -k "system-images;android-35;google_apis;x86_64"
+          sudo chown "$USER" /dev/kvm
+          emulator -avd layout -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
+          trap 'tail -30 /tmp/emulator.log' ERR
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done'
+          adb shell input keyevent 82
+          adb install DayOS-Biometric-QA.apk
+          node scripts/android-layout.ts

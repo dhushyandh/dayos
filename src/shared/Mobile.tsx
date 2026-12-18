@@ -50,9 +50,9 @@ export function Card({ children }: { children: ReactNode }) {
     <View
       style={{
         ...shadow,
-        padding: 13,
-        borderRadius: 17,
-        gap: 9,
+        padding: 15,
+        borderRadius: 20,
+        gap: 11,
         backgroundColor: c.paper,
       }}
     >

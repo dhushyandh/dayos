@@ -7,15 +7,7 @@ import {
 } from "../src/core/access";
 import { appearance } from "../src/core/appearance";
 import { DataTools } from "../src/features/DataTools";
-import {
-  Field,
-  useStyle,
-  Button,
-  Page,
-  Type,
-  Theme,
-  useColors,
-} from "../src/shared/ui";
+import { Field, useStyle, Button, Page, Type, Theme } from "../src/shared/ui";
 import { recover, active, deadline } from "../src/core/focus";
 import * as N from "expo-notifications";
 import { respond } from "../src/core/responses";
@@ -30,20 +22,13 @@ import { catchUp } from "../src/core/planning";
 import { syncReminders } from "../src/core/financeReminders";
 import { local } from "../src/core/local";
 import { Tabs, router, usePathname } from "expo-router";
-import {
-  CalendarDays,
-  Wallet,
-  House,
-  NotebookPen,
-  LayoutGrid,
-  Plus,
-} from "lucide-react-native";
-import { AppState, Pressable, Alert } from "react-native";
+import { Dock, tabs } from "../src/shared/Dock";
+import { AppState, Alert } from "react-native";
 import { useState, useEffect, useRef } from "react";
 import { useFonts } from "expo-font";
 import { usePreventScreenCapture } from "expo-screen-capture";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import {
   open,
   Connection,
@@ -56,18 +41,8 @@ import { BiometricButton } from "../src/shared/BiometricButton";
 import { Session, useSheet, localDay } from "../src/core/session";
 import { Setup } from "../src/features/Setup";
 import { PageStack } from "../src/features/PageStack";
-const tabs = [
-  ["index", "Today", House],
-  ["finance", "Finance", Wallet],
-  ["planner", "Planner", CalendarDays],
-  ["notes", "Notes", NotebookPen],
-  ["more", "More", LayoutGrid],
-] as const;
 function Navigation({ start }: { start: string }) {
-  const motion = useStyle().motion,
-    colors = useColors(),
-    insets = useSafeAreaInsets(),
-    show = useSheet((s) => s.show);
+  const motion = useStyle().motion;
   const pathname = usePathname();
   const launched = useRef(false);
   useEffect(() => {
@@ -80,63 +55,16 @@ function Navigation({ start }: { start: string }) {
   return (
     <PageStack>
       <Tabs
+        tabBar={(props) => <Dock {...props} />}
         screenOptions={{
           headerShown: false,
           animation: motion === "Reduced" ? "none" : "fade",
-          tabBarActiveTintColor: colors.accent,
-          tabBarInactiveTintColor: colors.sub,
-          tabBarStyle: {
-            height: 64 + insets.bottom,
-            paddingTop: 5,
-            paddingRight: 52,
-            backgroundColor: colors.paper,
-            borderTopColor: colors.line,
-          },
-          tabBarLabelStyle: { fontFamily: "Bold", fontSize: 11 },
         }}
       >
-        {tabs.map(([name, title, Icon]) => (
-          <Tabs.Screen
-            key={name}
-            name={name}
-            options={{
-              title,
-              tabBarActiveBackgroundColor: colors.clay + "19",
-              tabBarItemStyle: {
-                borderRadius: 24,
-                marginHorizontal: 1,
-                marginBottom: 4,
-              },
-              tabBarIcon: ({ color, focused }) => (
-                <Icon
-                  size={22}
-                  color={color}
-                  fill={focused && name === "index" ? color : "none"}
-                />
-              ),
-            }}
-          />
+        {tabs.map(([name, title]) => (
+          <Tabs.Screen key={name} name={name} options={{ title }} />
         ))}
       </Tabs>
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Quick add"
-        onPress={() => show("Choose")}
-        style={{
-          position: "absolute",
-          right: 5 + insets.right,
-          bottom: 10 + insets.bottom,
-          width: 44,
-          height: 44,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colors.night ? colors.ink : "#503628",
-          borderRadius: 28,
-        }}
-      >
-        <Plus size={26} color={colors.bg} />
-      </Pressable>
     </PageStack>
   );
 }

@@ -10,7 +10,8 @@ import {
 } from "react-native";
 import { Actions, Balance, Tile, TabsRow } from "../Dashboard";
 import { spendingSlices } from "../../core/dashboard";
-import Svg, { Circle } from "react-native-svg";
+import { Ring } from "../../shared/Visuals";
+import { WalletDeck, SpendingCalendar } from "./Activity";
 import {
   Menu,
   Search,
@@ -177,6 +178,7 @@ function Accounts({ open }: { open: (id: string) => void }) {
   return (
     <>
       <Button label="Add account" onPress={() => show("Account")} />
+      <WalletDeck apply={apply} open={open} />
       {wallets.map((w) => (
         <View key={w.id} style={{ gap: 8 }}>
           {editing === w.id ? (
@@ -220,7 +222,7 @@ function Accounts({ open }: { open: (id: string) => void }) {
             </Row>
           )}
           <Type tone="sub" kind="small">
-            {w.kind} · Opening {fmt(w.opening)}
+            {w.kind} · Opening {hidden ? "••••" : fmt(w.opening)}
             {w.archived ? " · Archived" : ""}
           </Type>
           <Type kind="title">{hidden ? "••••" : fmt(w.balance)}</Type>
@@ -674,39 +676,21 @@ function Overview({
             alignItems: "center",
           }}
         >
-          <View style={{ alignItems: "center", justifyContent: "center" }}>
-            <Svg width={126} height={126} viewBox="0 0 120 120">
-              <Circle
-                cx={60}
-                cy={60}
-                r={51}
-                fill="none"
-                stroke={c.line}
-                strokeWidth={15}
-              />
-              {slices.map((s, i) => (
-                <Circle
-                  key={i}
-                  cx={60}
-                  cy={60}
-                  r={51}
-                  fill="none"
-                  stroke={colors[i]}
-                  strokeWidth={15}
-                  strokeDasharray={[s.length * 1.02 * Math.PI, 102 * Math.PI]}
-                  transform={`rotate(${s.start * 3.6 - 90} 60 60)`}
-                />
-              ))}
-            </Svg>
-            <View
-              style={{ position: "absolute", width: 83, alignItems: "center" }}
-            >
-              <Label lines={1} font="Serif" size={20}>
-                {amount(total)}
-              </Label>
-              <Label color={c.sub}>Expenses</Label>
-            </View>
-          </View>
+          <Ring
+            size={126}
+            slices={
+              hidden
+                ? []
+                : slices.map((slice, i) => ({ ...slice, color: colors[i]! }))
+            }
+          >
+            <Label lines={1} font="Serif" size={20}>
+              {amount(total)}
+            </Label>
+            <Label lines={1} color={c.sub}>
+              Expenses
+            </Label>
+          </Ring>
           <View
             style={inline ? { flex: 1, gap: 7 } : { width: "100%", gap: 7 }}
           >
@@ -740,6 +724,7 @@ function Overview({
           </Label>
         )}
       </Card>
+      <SpendingCalendar key={month} month={month} />
       <Card>
         <Pressable
           accessibilityRole="button"

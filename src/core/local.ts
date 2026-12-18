@@ -34,6 +34,7 @@ const format = z.object({
   date: z
     .enum(["15 Dec 2026", "15/12/2026", "2026-12-15"])
     .default("15 Dec 2026"),
+  walletColors: z.record(z.string(), z.number().int().min(0).max(4)).optional(),
   haptics: z.boolean().default(true),
   alerts: z.boolean().default(true),
   muted: z.array(z.enum(scopes)).default([]),

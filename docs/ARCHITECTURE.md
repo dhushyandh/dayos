@@ -67,3 +67,11 @@ src/core/access.ts owns device lock policy and PIN verification. src/core/vault.
 Version 10 adds installation-local preferences and avatars keyed by profile UUID plus disposable read markers for notification history. src/core/local.ts validates preferences, separates image loading from routine reads and keeps summary queries in SQLite. More opens categorized panels through the existing capture modal. Android settings owns cache and storage clearing. Support information is selectable and shared only through a user action. src/shared/Brand.tsx reads app.json. The release script also pins the expected package and version independently.
 
 Private reminder content changes trigger reconciliation for matching scoped timers. Marking a history row read or removing it does not dismiss the job. Muting a category reconciles its managed queue without removing the underlying record.
+
+## Productivity on Expo SDK 58
+
+Task completion retains the original due date and actual completion timestamp. A late series advances once to its next scheduled date strictly after the later of its due date and local completion day. Missed slots produce no synthetic history. Manual moves update both date columns atomically and re-anchor recurrence. An existing start after the new due date moves back to the due date. Completion at the calendar ceiling ends the series. Edited successors cannot be erased by undo.
+
+Quick entry defaults to Inbox. Details carries the unsaved title and chosen date through PageContext. Notes create task_notes links on save. Event follow-ups copy the saved project and store a trailing dayos-event reference in the editable task description. Removing that line detaches the link. A missing source event leaves the task intact. Database version 10 and portable archive schema 9 are unchanged.
+
+A focus session snapshots the open task's project at start, falling back to an explicitly selected project for an unassigned task. Task and project totals combine finished elapsed time with the one active session. Daily and weekly metrics use local-midnight intersections with persisted segments and the current running interval. Breaks are excluded. Native scheduling failures leave affected jobs pending while remaining jobs are attempted. Reconciliation retries on refresh or foreground.

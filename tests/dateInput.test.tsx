@@ -32,7 +32,7 @@ test("calendar accounts for first weekday and leap days", () => {
   expect(monthCells("2024-02", true).at(-1)).toBe("2024-02-29");
   expect(monthCells("2025-02", true).at(-1)).toBe("2025-02-28");
 });
-test("calendar choice, invalid draft and clearing use the same controlled field", () => {
+test("calendar choice, invalid draft and clearing use the same controlled field", async () => {
   const save = jest.fn();
   function Form() {
     const [value, set] = useState("2024-02-01");
@@ -47,21 +47,24 @@ test("calendar choice, invalid draft and clearing use the same controlled field"
       />
     );
   }
-  render(<Form />);
-  const open = () =>
-    fireEvent.press(screen.getByLabelText("Calendar for Due date"));
-  open();
-  fireEvent.press(screen.getByLabelText("29-02-2024"));
+  await render(<Form />);
+  const open = async () =>
+    await fireEvent.press(screen.getByLabelText("Calendar for Due date"));
+  await open();
+  await fireEvent.press(screen.getByLabelText("29-02-2024"));
   expect(save).toHaveBeenLastCalledWith("2024-02-29");
-  fireEvent.changeText(screen.getByDisplayValue("29-02-2024"), "29022025");
+  await fireEvent.changeText(
+    screen.getByDisplayValue("29-02-2024"),
+    "29022025",
+  );
   expect(screen.getByText(/Enter a valid date/)).toBeTruthy();
-  open();
-  fireEvent.press(screen.getByLabelText("Clear date"));
+  await open();
+  await fireEvent.press(screen.getByLabelText("Clear date"));
   expect(save).toHaveBeenLastCalledWith("");
 });
-test("a searchable dropdown selects by record identifier and closes", () => {
+test("a searchable dropdown selects by record identifier and closes", async () => {
   const set = jest.fn();
-  render(
+  await render(
     <Dropdown
       label="Project"
       values={["1", "2", "3", "4", "5", "6", "7", "8"]}
@@ -70,9 +73,9 @@ test("a searchable dropdown selects by record identifier and closes", () => {
       set={set}
     />,
   );
-  fireEvent.press(screen.getByLabelText("Project"));
-  fireEvent.changeText(screen.getByLabelText("Search Project"), "7");
-  fireEvent.press(screen.getByText("Project 7"));
+  await fireEvent.press(screen.getByLabelText("Project"));
+  await fireEvent.changeText(screen.getByLabelText("Search Project"), "7");
+  await fireEvent.press(screen.getByText("Project 7"));
   expect(set).toHaveBeenCalledWith("7");
   expect(screen.queryByLabelText("Search Project")).toBeNull();
 });

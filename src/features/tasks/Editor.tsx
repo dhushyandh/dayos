@@ -291,13 +291,14 @@ export function Attachments({
 }
 export function TaskForm({ done }: { done: () => void }) {
   const { c, p } = useSession(),
-    { target, initialProject, initialDay } = useSheet(),
+    { target, initialProject, initialDay, seed } = useSheet(),
     today = localDay(new Date());
   const [d, set] = useState<Draft>(() =>
     target
       ? readDraft(c.sql, task(c.sql, target))
       : {
           ...blank(initialDay ?? today, initialProject),
+          ...seed,
           priority: local(c.sql).priority,
         },
   );
@@ -461,7 +462,6 @@ export function TaskForm({ done }: { done: () => void }) {
   return (
     <>
       <FormGroup>
-        {" "}
         <Field
           label="Task title"
           icon={SquareCheck}

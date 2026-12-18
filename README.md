@@ -1,10 +1,10 @@
 # DayOS · Android foundation
 
-Version 1.0.0 candidate on feat/dayos-brand. Source only. Use disposable data until Android qualification passes. See [release checks](docs/TESTING.md#day-10-release-qualification) before building or installing.
+Version 1.0.0 candidate on feat/productivity-release with Expo SDK 58 and React Native 0.88.2. Source only. Use disposable data until Android qualification passes. See [release checks](docs/TESTING.md#day-10-release-qualification) before building or installing.
 
 ## Start on Android
 
-Use Node 22.14 or newer, JDK 17, Android Studio and a configured Android SDK with API 36, platform tools and a connected test device. Open a terminal in the directory containing package.json.
+Use Node 22.14+ (22.x) or 24.3+ (24.x), JDK 17, Android Studio and a configured Android SDK with API 37 and Build Tools 37.0.0, platform tools and a connected test device. Open a terminal in the directory containing package.json.
 
 ```sh
 npm ci

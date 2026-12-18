@@ -7,6 +7,9 @@ import {
   complete,
   duplicate,
   following,
+  nextOccurrence,
+  reschedule,
+  overdueCount,
   projectDraft,
   projects,
   readDraft,
@@ -277,4 +280,130 @@ test("notification sync only cancels its own stale jobs and excludes finished ta
   expect(N.cancelScheduledNotificationAsync).toHaveBeenCalledWith(
     job.identifier,
   );
+});
+test.each([
+  ["Daily", "2023-01-01", "2026-12-19"],
+  ["Weekdays", "2026-01-01", "2026-12-21"],
+  ["Weekly", "2026-12-01", "2026-12-22"],
+  ["Monthly", "2024-01-31", "2026-12-31"],
+  ["Yearly", "2024-02-29", "2027-02-28"],
+] as const)(
+  "late %s completion retains one future occurrence",
+  (repeat, due, expected) => {
+    const id = add({ repeat, due, remind: "11:00" });
+    complete(sql, [id], true, day);
+    expect(task(sql, id)).toMatchObject({ due, done: 1 });
+    expect(overdueCount(sql, day)).toBe(0);
+    const future = tasks(sql, day, { view: "Upcoming" });
+    expect(future).toHaveLength(1);
+    expect(future[0]).toMatchObject({
+      predecessor: id,
+      due: expected,
+      anchor: due,
+      remind: "11:00",
+    });
+    expect(readDraft(sql, future[0]!).notes).toEqual(["note"]);
+    complete(sql, [id], false, day);
+    expect(overdueCount(sql, day)).toBe(1);
+    expect(tasks(sql, day, { view: "Upcoming" })).toHaveLength(0);
+  },
+);
+test("finishing the last supported occurrence cannot block completion", () => {
+  const id = add({ repeat: "Daily", due: "2199-12-31" });
+  complete(sql, [id], true, "2199-12-31");
+  expect(task(sql, id).done).toBe(1);
+  expect(nextOccurrence({ due: day, repeat: "Never", anchor: day }, day)).toBe(
+    "",
+  );
+});
+test("batch moves are atomic and preserve steps, reminders and project links", () => {
+  const projectId = saveProject(sql, project);
+  const id = add({
+    due: "2027-01-05",
+    start: "2027-01-03",
+    repeat: "Weekly",
+    remind: "08:30",
+    project: projectId,
+  });
+  const inbox = add({ due: "", status: "Inbox" });
+  const step = readDraft(sql, task(sql, id)).steps[0]!.id;
+  setStep(sql, id, step, true);
+  expect(() => reschedule(sql, [id, "old"], day)).toThrow();
+  expect(task(sql, id).due).toBe("2027-01-05");
+  expect(() => reschedule(sql, [id], "2026-02-29")).toThrow();
+  reschedule(sql, [id, inbox], day);
+  expect(task(sql, id)).toMatchObject({
+    due: day,
+    start: day,
+    anchor: day,
+    checked: 1,
+    project: projectId,
+    remind: "08:30",
+  });
+  expect(task(sql, inbox)).toMatchObject({ status: "To do", due: day });
+  expect(db.prepare("SELECT day FROM entries WHERE id=?").get(id)?.day).toBe(
+    day,
+  );
+  complete(sql, [id], true, day);
+  const child = tasks(sql, day, { view: "Upcoming" })[0]!;
+  reschedule(sql, [child.id], "2027-01-15");
+  expect(() => complete(sql, [id], false, day)).toThrow();
+});
+test("review includes day seven, uses priority as tie breaker and respects manual order", () => {
+  const due = "2026-12-25",
+    a = add({ due, priority: "Low" }),
+    b = add({ due, priority: "Urgent" });
+  add({ due: "2026-12-26" });
+  for (const manual of [false, true])
+    expect(
+      tasks(sql, day, { view: "Upcoming", through: due, manual }).map(
+        (t) => t.id,
+      ),
+    ).toEqual(manual ? [a, b] : [b, a]);
+});
+test("rescheduling invalidates the old native alert and restores the new job after failure", async () => {
+  jest.clearAllMocks();
+  const id = add({ due: "2091-03-10", remind: "14:00" });
+  await syncTaskReminders(sql);
+  const old = reminderJobs(sql, Date.now())[0]!.identifier;
+  reschedule(sql, [id], "2091-03-11");
+  jest
+    .mocked(N.getAllScheduledNotificationsAsync)
+    .mockResolvedValueOnce([{ identifier: old }] as Awaited<
+      ReturnType<typeof N.getAllScheduledNotificationsAsync>
+    >);
+  jest
+    .mocked(N.scheduleNotificationAsync)
+    .mockRejectedValueOnce(new Error("unavailable"));
+  await expect(syncTaskReminders(sql)).rejects.toThrow();
+  expect(N.cancelScheduledNotificationAsync).toHaveBeenCalledWith(old);
+  await syncTaskReminders(sql);
+  expect(
+    db
+      .prepare("SELECT day FROM notification_jobs WHERE state='Scheduled'")
+      .all(),
+  ).toEqual([{ day: "2091-03-11" }]);
+});
+test("a failed alert does not block later jobs in the same reconciliation", async () => {
+  jest.clearAllMocks();
+  add({ due: "2090-02-01", remind: "10:00" });
+  add({ due: "2090-02-02", remind: "09:00" });
+  jest
+    .mocked(N.scheduleNotificationAsync)
+    .mockRejectedValueOnce(new Error("busy"));
+  await expect(syncTaskReminders(sql)).rejects.toThrow();
+  expect(
+    db.prepare("SELECT state FROM notification_jobs ORDER BY fire").all(),
+  ).toEqual([{ state: "Pending" }, { state: "Scheduled" }]);
+});
+test("only 40 future reminders cross the local midnight boundary in chronological order", () => {
+  const at = new Date(day + "T23:56").getTime();
+  for (let i = 0; i < 50; i++)
+    add({ due: "2026-12-19", remind: "10:" + String(i).padStart(2, "0") });
+  add({ remind: "23:56" });
+  add({ remind: "23:59" });
+  const jobs = reminderJobs(sql, at);
+  expect(jobs).toHaveLength(40);
+  expect(jobs[0]?.remind).toBe("23:59");
+  expect(jobs[39]?.remind).toBe("10:38");
 });

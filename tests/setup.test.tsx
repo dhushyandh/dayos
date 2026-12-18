@@ -32,23 +32,23 @@ test("invalid setup does not pass", () =>
       lock: false,
     }).success,
   ).toBe(false));
-test("setup blocks blank name, allows optional steps and saves chosen sections", () => {
+test("setup blocks blank name, allows optional steps and saves chosen sections", async () => {
   const c = {} as Connection;
-  render(<Setup connection={c} finish={jest.fn()} />);
+  await render(<Setup connection={c} finish={jest.fn()} />);
   const tap = (s: string | RegExp) => fireEvent.press(screen.getByText(s));
-  tap(/Set up DayOS/);
-  tap(/Continue/);
+  await tap(/Set up DayOS/);
+  await tap(/Continue/);
   expect(screen.getByText("Enter your display name.")).toBeTruthy();
-  fireEvent.changeText(
+  await fireEvent.changeText(
     screen.getByLabelText("What should we call you?"),
     "Asha",
   );
-  tap("Dark");
-  tap(/Continue/);
-  tap("Notes");
-  tap(/Continue/);
-  tap(/Continue/);
-  tap("Skip for now");
+  await tap("Dark");
+  await tap(/Continue/);
+  await tap("Notes");
+  await tap(/Continue/);
+  await tap(/Continue/);
+  await tap("Skip for now");
   expect(initialize).toHaveBeenCalledWith(
     c,
     {

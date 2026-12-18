@@ -257,27 +257,27 @@ test("contract and resume files require a valid project, type and size", () => {
   expect(() => attachWork(sql, id, "bad", "application/zip", "a")).toThrow();
   expect(() => attachWork(sql, "bad", "x", "text/plain", "x")).toThrow();
 });
-test("workspace opens a payment form for the right project", () => {
+test("workspace opens a payment form for the right project", async () => {
   const id = project();
-  render(
+  await render(
     <Session.Provider value={session}>
       <Workspace section="Freelance" target={id} />
     </Session.Provider>,
   );
-  fireEvent.press(screen.getByText("Record payment"));
+  await fireEvent.press(screen.getByText("Record payment"));
   expect(useSheet.getState()).toMatchObject({
     mode: "Income",
     initialProject: id,
   });
 });
-test("interview form carries the application identity and purpose", () => {
+test("interview form carries the application identity and purpose", async () => {
   const id = job();
-  render(
+  await render(
     <Session.Provider value={session}>
       <Workspace section="Application" target={id} />
     </Session.Provider>,
   );
-  fireEvent.press(screen.getByText("Interview"));
+  await fireEvent.press(screen.getByText("Interview"));
   expect(useSheet.getState()).toMatchObject({
     mode: "Event",
     initialProject: id,
@@ -291,15 +291,15 @@ test("a stale edit cannot detach payments added after the form opened", () => {
   expect(() => saveWork(sql, draft, id)).toThrow(/changed/);
   expect(profit(sql, id, day).received).toBe(10005n);
 });
-test("new application can be created in the workspace", () => {
-  render(
+test("new application can be created in the workspace", async () => {
+  await render(
     <Session.Provider value={session}>
       <Workspace section="Application" />
     </Session.Provider>,
   );
-  fireEvent.changeText(screen.getByLabelText("Company"), "Acorn");
-  fireEvent.changeText(screen.getByLabelText("Job role"), "Analyst");
-  fireEvent.press(screen.getByText("Save application"));
+  await fireEvent.changeText(screen.getByLabelText("Company"), "Acorn");
+  await fireEvent.changeText(screen.getByLabelText("Job role"), "Analyst");
+  await fireEvent.press(screen.getByText("Save application"));
   expect(listWork(sql, "Application")[0]?.name).toBe("Acorn · Analyst");
   expect(useSheet.getState().target).toBe(listWork(sql, "Application")[0]?.id);
 });

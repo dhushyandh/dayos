@@ -1,3 +1,9 @@
+import { TaskForm } from "../src/features/tasks/Editor";
+import { Capture } from "../src/features/tasks/Capture";
+import { EventForm } from "../src/features/calendar/Calendar";
+import { Agenda } from "../src/features/tasks/Agenda";
+import { Insights } from "../src/features/productivity/Focus";
+import { Dimensions } from "react-native";
 import type { SQLiteDatabase } from "expo-sqlite";
 import { migrations } from "../src/core/migrations";
 import {
@@ -27,6 +33,7 @@ import { NoteEditor, JournalEditor } from "../src/features/notes/Editor";
 import { Notes, Search } from "../src/features/notes/Workspace";
 import { verify } from "../src/core/device";
 jest.mock("../src/core/device", () => ({ verify: jest.fn() }));
+jest.mock("expo-notifications", () => ({}));
 jest.mock("expo-router", () => ({ useFocusEffect: jest.fn() }));
 jest.mock("expo-file-system/legacy", () => ({ StorageAccessFramework: {} }));
 jest.mock("expo-document-picker", () => ({}));
@@ -202,17 +209,20 @@ test("Markdown tasks, fenced code, safe web links and plain text export", () => 
     "Site (https://example.org)",
   );
 });
-test("note edits and preview checklist changes persist before the sheet closes", () => {
+test("note edits and preview checklist changes persist before the sheet closes", async () => {
   useSheet.getState().editor("Note", "n");
-  const tree = render(
+  const tree = await render(
     <Session.Provider value={session}>
       <NoteEditor dirty={{ current: false }} done={jest.fn()} />
     </Session.Provider>,
   );
-  fireEvent.changeText(screen.getByLabelText("Note · Markdown"), "- [ ] Read");
-  fireEvent.press(screen.getByText("Preview"));
-  fireEvent.press(screen.getByRole("checkbox"));
-  tree.unmount();
+  await fireEvent.changeText(
+    screen.getByLabelText("Note · Markdown"),
+    "- [ ] Read",
+  );
+  await fireEvent.press(screen.getByText("Preview"));
+  await fireEvent.press(screen.getByRole("checkbox"));
+  await tree.unmount();
   expect(readNote(sql, "n")?.body).toBe("- [x] Read");
 });
 test("locked journal quick add cannot expose entry text until authentication", async () => {
@@ -220,50 +230,56 @@ test("locked journal quick add cannot expose entry text until authentication", a
   journalLock(sql, true);
   useSheet.getState().editor("Journal", undefined, undefined, day);
   jest.mocked(verify).mockResolvedValueOnce(true);
-  render(
+  await render(
     <Session.Provider value={session}>
       <JournalEditor dirty={{ current: false }} done={jest.fn()} />
     </Session.Provider>,
   );
   expect(screen.queryByDisplayValue("hidden reflection")).toBeNull();
-  fireEvent.press(screen.getByText("Unlock journal"));
+  await fireEvent.press(screen.getByText("Unlock journal"));
   expect(await screen.findByDisplayValue("hidden reflection")).toBeTruthy();
-  fireEvent.changeText(screen.getByLabelText("Gratitude"), "Friends");
+  await fireEvent.changeText(screen.getByLabelText("Gratitude"), "Friends");
   expect(journal(sql, day).gratitude).toBe("Friends");
 });
-test("notes screen can open an existing result through universal search", () => {
-  render(
+test("notes screen can open an existing result through universal search", async () => {
+  await render(
     <Session.Provider value={session}>
       <Notes />
     </Session.Provider>,
   );
-  fireEvent.press(screen.getByLabelText("Search"));
+  await fireEvent.press(screen.getByLabelText("Search"));
   expect(useSheet.getState().mode).toBe("Search");
-  screen.unmount();
-  render(
+  await screen.unmount();
+  await render(
     <Session.Provider value={session}>
       <Search sheet />
     </Session.Provider>,
   );
-  fireEvent.changeText(screen.getByLabelText("Search all records"), "sketch");
-  fireEvent.press(screen.getByText(/Café sketches/));
+  await fireEvent.changeText(
+    screen.getByLabelText("Search all records"),
+    "sketch",
+  );
+  await fireEvent.press(screen.getByText(/Café sketches/));
   expect(useSheet.getState().target).toBe("n");
 });
-test("a new quick note autosaves into a single row, including details and empty text", () => {
+test("a new quick note autosaves into a single row, including details and empty text", async () => {
   useSheet.getState().show("Note");
-  render(
+  await render(
     <Session.Provider value={session}>
       <NoteEditor dirty={{ current: false }} done={jest.fn()} />
     </Session.Provider>,
   );
-  fireEvent.changeText(screen.getByLabelText("Title"), "Meeting");
-  fireEvent.changeText(screen.getByLabelText("Note · Markdown"), "To discuss");
-  fireEvent.press(screen.getByText("Details"));
-  fireEvent.changeText(
+  await fireEvent.changeText(screen.getByLabelText("Title"), "Meeting");
+  await fireEvent.changeText(
+    screen.getByLabelText("Note · Markdown"),
+    "To discuss",
+  );
+  await fireEvent.press(screen.getByText("Details"));
+  await fireEvent.changeText(
     screen.getByLabelText("Tags · comma separated"),
     "Team, team",
   );
-  fireEvent.press(screen.getByText("Pin"));
+  await fireEvent.press(screen.getByText("Pin"));
   const [n] = notebook(sql, "Pinned");
   expect(notebook(sql, "All")).toHaveLength(2);
   expect(n).toMatchObject({
@@ -271,35 +287,35 @@ test("a new quick note autosaves into a single row, including details and empty 
     tags: "team",
     body: "To discuss",
   });
-  fireEvent.press(screen.getByText("Write"));
-  fireEvent.changeText(screen.getByLabelText("Note · Markdown"), "");
+  await fireEvent.press(screen.getByText("Write"));
+  await fireEvent.changeText(screen.getByLabelText("Note · Markdown"), "");
   expect(readNote(sql, n!.id)?.body).toBe("");
   expect(search(sql, "discuss")).toEqual([]);
 });
-test("a rejected save marks the draft unsaved and leaves the database intact", () => {
+test("a rejected save marks the draft unsaved and leaves the database intact", async () => {
   useSheet.getState().editor("Note", "n");
   const dirty = { current: false };
-  render(
+  await render(
     <Session.Provider value={session}>
       <NoteEditor dirty={dirty} done={jest.fn()} />
     </Session.Provider>,
   );
   saveNote(sql, "p", { ...readNote(sql, "n")!, title: "A later edit" });
-  fireEvent.changeText(screen.getByLabelText("Title"), "Other");
+  await fireEvent.changeText(screen.getByLabelText("Title"), "Other");
   expect(dirty.current).toBe(true);
   expect(screen.getByText(/Unsaved/)).toBeTruthy();
   expect(readNote(sql, "n")?.title).toBe("A later edit");
 });
-test("trash filter restores a note in the workspace", () => {
+test("trash filter restores a note in the workspace", async () => {
   moveNote(sql, readNote(sql, "n")!, "Trash");
-  render(
+  await render(
     <Session.Provider value={session}>
       <Notes />
     </Session.Provider>,
   );
-  fireEvent.press(screen.getByLabelText("Filter & sort"));
-  fireEvent.press(screen.getByText("Trash"));
-  fireEvent.press(screen.getByText("Restore"));
+  await fireEvent.press(screen.getByLabelText("Filter & sort"));
+  await fireEvent.press(screen.getByText("Trash"));
+  await fireEvent.press(screen.getByText("Restore"));
   expect(readNote(sql, "n")?.trashed).toBeNull();
 });
 test("Today reads only the selected day while linked archives remain accessible", () => {
@@ -347,17 +363,113 @@ test("preview edits keep the full text and reject stale rows", () => {
   changePreview(sql, "p", notebook(sql, "Pinned")[0]!, 0);
   expect(readNote(sql, "n")?.body).toBe(body.replace("[ ]", "[x]"));
 });
-test("archive tab restores an archived note to the main notebook", () => {
+test("archive tab restores an archived note to the main notebook", async () => {
   moveNote(sql, readNote(sql, "n")!, "Archive");
-  render(
+  await render(
     <Session.Provider value={session}>
       <Notes />
     </Session.Provider>,
   );
   expect(screen.queryByText("Café sketches")).toBeNull();
-  fireEvent.press(screen.getByText("Archive"));
+  await fireEvent.press(screen.getByText("Archive"));
   expect(screen.getByText("Café sketches")).toBeTruthy();
-  fireEvent.press(screen.getByText("Unarchive"));
-  fireEvent.press(screen.getByText("Notes"));
+  await fireEvent.press(screen.getByText("Unarchive"));
+  await fireEvent.press(screen.getByText("Notes"));
   expect(screen.getByText("Café sketches")).toBeTruthy();
 });
+test("turning an unchecked note action into a task preserves the source and excludes completed actions", async () => {
+  useSheet.getState().editor("Note", "n");
+  await render(
+    <Session.Provider value={session}>
+      <NoteEditor dirty={{ current: false }} done={jest.fn()} />
+    </Session.Provider>,
+  );
+  const body = "- [ ] Prepare report\n- [x] Sent";
+  await fireEvent.changeText(screen.getByLabelText("Note · Markdown"), body);
+  await fireEvent.press(screen.getByText("Details"));
+  expect(screen.queryByText("Task · Sent")).toBeNull();
+  await fireEvent.press(screen.getByText("Task · Prepare report"));
+  expect(useSheet.getState()).toMatchObject({
+    mode: "Task",
+    seed: { title: "Prepare report", notes: ["n"] },
+  });
+  expect(readNote(sql, "n")?.body).toBe(body);
+  await screen.unmount();
+  await render(
+    <Session.Provider value={session}>
+      <TaskForm done={jest.fn()} />
+    </Session.Provider>,
+  );
+  await fireEvent.press(screen.getByText("Save task"));
+  expect(
+    db
+      .prepare(
+        "SELECT note FROM task_notes JOIN entries ON entries.id=task WHERE body=?",
+      )
+      .get("Prepare report"),
+  ).toEqual({ note: "n" });
+});
+test("meeting follow-up carries saved project and event reference into task", async () => {
+  const id = saveEvent(sql, {
+    ...fresh(day),
+    category: "Meeting",
+    title: "Roadmap",
+    project: "pr",
+  });
+  useSheet.getState().editor("Event", id);
+  const view = await render(
+    <Session.Provider value={session}>
+      <EventForm done={jest.fn()} />
+    </Session.Provider>,
+  );
+  await fireEvent.press(screen.getByText("Create follow-up task"));
+  await view.rerender(
+    <Session.Provider value={session}>
+      <TaskForm done={jest.fn()} />
+    </Session.Provider>,
+  );
+  await fireEvent.press(screen.getByText("Save task"));
+  expect(tasks(sql, day, { view: "All", search: "Roadmap" })[0]).toMatchObject({
+    project: "pr",
+    description: expect.stringContaining(id),
+  });
+});
+test.each([320, 360, 390, 430])(
+  "RN controls at %i logical pixels and 140%% text",
+  async (width) => {
+    const size = {
+      ...Dimensions.get("window"),
+      width,
+      height: 800,
+      fontScale: 1.4,
+    };
+    const dims = jest.spyOn(Dimensions, "get").mockReturnValue(size);
+    try {
+      const wrap = (child: React.ReactNode) => (
+        <Session.Provider value={session}>{child}</Session.Provider>
+      );
+      const view = await render(
+        wrap(
+          <Agenda today={day} day={day} select={jest.fn()} go={jest.fn()} />,
+        ),
+      );
+      expect(screen.getByLabelText("Next week")).toBeTruthy();
+      expect(screen.getByText("Call studio")).toBeTruthy();
+      await view.rerender(wrap(<Insights />));
+      expect(screen.getAllByText(/min · \d+ tasks?/)).toHaveLength(7);
+      expect(screen.getByText("Weekly review")).toBeTruthy();
+      await view.rerender(wrap(<Capture />));
+      await fireEvent.changeText(
+        screen.getByLabelText("Quick task"),
+        "Check schedule",
+      );
+      await fireEvent.press(screen.getByText("Add task"));
+      expect(tasks(sql, day, { view: "Inbox" })).toMatchObject([
+        { title: "Check schedule", due: "" },
+      ]);
+      await view.unmount();
+    } finally {
+      dims.mockRestore();
+    }
+  },
+);

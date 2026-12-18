@@ -348,7 +348,7 @@ export function EventForm({ done }: { done: () => void }) {
   const {
       c: { sql },
     } = useSession(),
-    { mode, target, initialDay, initialProject, purpose } = useSheet();
+    { mode, target, initialDay, initialProject, purpose, editor } = useSheet();
   const [prior] = useState(() =>
     target ? events(sql, "2199-12-31").find((e) => e.id === target) : undefined,
   );
@@ -550,6 +550,33 @@ export function EventForm({ done }: { done: () => void }) {
         <Type tone="sub">Reminders · {d.offsets.join(", ")}</Type>
       )}
       {!!error && <Type tone="accent">{error}</Type>}
+      {prior && (
+        <Button
+          quiet
+          label="Create follow-up task"
+          onPress={() =>
+            editor(
+              "Task",
+              undefined,
+              prior.project ?? undefined,
+              undefined,
+              undefined,
+              {
+                title: "Follow up · " + prior.title,
+                description:
+                  prior.title +
+                  " · " +
+                  prior.start +
+                  " " +
+                  prior.starts +
+                  "\n" +
+                  "dayos-event:" +
+                  prior.id,
+              },
+            )
+          }
+        />
+      )}
       <Button icon={Check} label="Save event" onPress={save} />
       {prior && (
         <Button

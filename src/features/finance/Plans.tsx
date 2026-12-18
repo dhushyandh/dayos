@@ -331,7 +331,6 @@ export function GoalCard({
   }
   return (
     <FormGroup>
-      {" "}
       <Row>
         <View
           style={{

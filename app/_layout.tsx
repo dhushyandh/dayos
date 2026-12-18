@@ -24,7 +24,7 @@ import { syncTaskReminders } from "../src/core/taskReminders";
 import { catchUp } from "../src/core/planning";
 import { syncReminders } from "../src/core/financeReminders";
 import { local } from "../src/core/local";
-import { Tabs } from "expo-router";
+import { Tabs, router, usePathname } from "expo-router";
 import {
   CalendarDays,
   Wallet,
@@ -63,10 +63,18 @@ function Navigation({ start }: { start: string }) {
     colors = useColors(),
     insets = useSafeAreaInsets(),
     show = useSheet((s) => s.show);
+  const pathname = usePathname();
+  const launched = useRef(false);
+  useEffect(() => {
+    if (launched.current) return;
+    launched.current = true;
+    const route = tabs.find((t) => t[1] === start)?.[0];
+    if (pathname === "/" && route && route !== "index")
+      router.replace(`/${route}`);
+  }, [pathname, start]);
   return (
     <PageStack>
       <Tabs
-        initialRouteName={tabs.find((t) => t[1] === start)?.[0] ?? "index"}
         screenOptions={{
           headerShown: false,
           animation: motion === "Reduced" ? "none" : "fade",
@@ -205,8 +213,14 @@ function Home({
     }
     try {
       if (catchUp(c.sql, day) || finished) {
-        load(snapshot(c));
-        return;
+        const next = snapshot(c);
+        let disposed = false;
+        queueMicrotask(() => {
+          if (!disposed) load(next);
+        });
+        return () => {
+          disposed = true;
+        };
       }
     } catch {
       Alert.alert(

@@ -96,7 +96,7 @@ Device release gates include upgrading a disposable v8 store, checking libsodium
 Run the checks above, then run the full Jest suite under TZ=Asia/Kolkata and TZ=America/New_York. Run `DAYOS_BENCH=1 npm test -- tests/knowledge.test.tsx` to compare 15 host SQLite reads per query on 5,000 synthetic notes. The integration suite restores to a fresh file, closes it and verifies linked records and pending reminders after reopening. Only device tests can establish cold-start time and reminder delivery.
 
 1. Run `bash -n scripts/release-android.sh` and `node tests/release.cjs`. After Android prebuild run `node tests/release.cjs --native`. Confirm the native libraries were extracted by react-native-libsodium during installation.
-2. Use a provisioned Linux build host with Bash 4+, JDK 17, ANDROID_HOME, platform 36, Build Tools 36.0.0 (override via DAYOS_BUILD_TOOLS), Gradle dependencies and the required NDK. No license acceptance is scripted. Supply DAYOS_KEYSTORE outside the checkout and DAYOS_KEY_ALIAS. Inject DAYOS_STORE_PASS and DAYOS_KEY_PASS privately. Set DAYOS_CERT_SHA256 from an independently trusted release certificate fingerprint. Never commit keys, secrets or signing logs.
+2. Use a provisioned Linux build host with Bash 4+, JDK 17, ANDROID_HOME, platform 37, Build Tools 37.0.0 (override via DAYOS_BUILD_TOOLS), Gradle dependencies and the required NDK. No license acceptance is scripted. Supply DAYOS_KEYSTORE outside the checkout and DAYOS_KEY_ALIAS. Inject DAYOS_STORE_PASS and DAYOS_KEY_PASS privately. Set DAYOS_CERT_SHA256 from an independently trusted release certificate fingerprint. Never commit keys, secrets or signing logs.
 3. Run `npm run release:android` in a fresh checkout. It prebuilds, checks flags, assembles unsigned, aligns, signs and verifies the artifact. Require a successful exit, matching signer, package, version and a non-debuggable build. Record the printed size in bytes and SHA-256 of release-artifacts/DayOS-1.0.0.apk for this commit. Never distribute an old output after a failed run.
 4. Use a disposable physical Android device. Record device model, OS, commit and APK hash. Install with `adb install release-artifacts/DayOS-1.0.0.apk`. Repeat separately with `adb install -r` over an older disposable build signed with the same key. Stop on signature mismatch. Never uninstall to bypass a mismatch on a device containing user data.
 5. Start without Metro in airplane mode. Run tests/onboarding.yaml on a fresh launch, then capture a note and task, complete the task, post income and a transfer, verify totals and restart. Check scheduled alerts after reboot and denial, backup and restore, lock behavior and the Day 9 gates. Record five cold launches with `adb shell am start -W -S -n in.dayos.personal/.MainActivity` and time until Today is usable. Record failures and retest fixes before tagging.
@@ -109,3 +109,20 @@ Run the checks above, then run the full Jest suite under TZ=Asia/Kolkata and TZ=
 4. Change a funded target, reject a target below the allocation, reject moving contribution history, cancel deletion and then confirm deletion on disposable records. Compare ledger balances before and after. Test rapid taps.
 5. Verify permission status, master mute, each category, generic body, test action, quiet hours, rescheduling, read toggling and history deletion. Inspect actual pending jobs and verify reboot and force-stop behavior. History alone cannot demonstrate delivery.
 6. Complete the original cross-module device checklist. Record hardware, OS, font size, screen density, binary hash and measured cold start, memory, restore time and APK size. Test a 16 KB device, TalkBack, edge-to-edge, system back and dark splash. Replace browser evidence with release screenshots before store submission.
+
+## December 18 productivity qualification
+
+The SDK 58 development client requires regeneration. Use a clean checkout with Node 24.3+ on the 24.x line and npm ci. Compile with Android 37 and target 36. Validate the extracted react-native-libsodium libraries, SQLCipher, FTS and release signing guard in the generated build. Keep the old signed test build and a verified recovery archive for upgrade testing.
+
+Automated React Native component cases exercise Agenda, the compact Insights view and quick task entry at 320, 360, 390 and 430 logical pixels with 1.4 font scale. The renderer has no Android text measurement, keyboard or system insets.
+
+### Required on physical Android before release
+
+- Install the signed APK and verify its certificate, clean launch offline, and upgrade over the previous signed build with disposable data. Check encrypted reopen, PIN, biometrics, app lock, backups, notes, task history and exact account balances.
+- At each width above check normal, 140% and largest system text, both themes, TalkBack, bottom navigation, keyboard submission, calendar tap targets, overlapping text and child-page back navigation. Check the preferred launch tab and cold reminder links.
+- Complete a late repeating task, undo, update its successor, try undo again, move multiple tasks and verify no lost checklist items. Check a linked note and a meeting follow-up after restart.
+- Leave Focus running across midnight, pause, resume, kill and relaunch. Check countdown expiry while locked, reboot, daylight saving and timezone changes. Compare project and task totals against active segments. Confirm breaks and pauses are excluded.
+- Revoke and restore notification permission. Reschedule, snooze and complete while offline. Check quiet hours, stale notification cancellation and delivery under battery restrictions. Confirm one failed job does not prevent later jobs.
+- Profile thousands of tasks, many habits, attachments and a large restore on lower-memory hardware. Check frame time, startup, memory, data integrity after interruption, and storage exhaustion.
+
+No signed APK installation or device acceptance was performed in this pass.

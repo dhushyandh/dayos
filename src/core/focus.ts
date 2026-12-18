@@ -126,12 +126,17 @@ export function startFocus(
           ? (last.round % 4) + 1
           : 1
         : 0;
-    if (
-      d.task &&
-      !sql.runSync("UPDATE task_details SET pristine=0 WHERE id=?", d.task)
-        .changes
-    )
-      throw new InputError("Task no longer available.");
+    const taskId = isBreak(d.mode) ? null : d.task;
+    let project = isBreak(d.mode) ? null : d.project;
+    if (taskId) {
+      const selected = sql.getFirstSync<{ project: string | null }>(
+        "SELECT d.project FROM task_details d JOIN entries e ON d.id=e.id WHERE d.id=? AND e.done=0 AND d.status<>'Cancelled'",
+        taskId,
+      );
+      if (!selected) throw new InputError("Choose an open task.");
+      project = selected.project ?? project;
+      sql.runSync("UPDATE task_details SET pristine=0 WHERE id=?", taskId);
+    }
     const updated = { ...preferences(sql), alerts: +!!d.alerts };
     if (d.mode !== "Stopwatch") updated[lengthKey[d.mode]] = length / 60000;
     sql.runSync(
@@ -147,8 +152,8 @@ export function startFocus(
       id,
       d.mode,
       d.category,
-      d.task,
-      d.project,
+      taskId,
+      project,
       length,
       now,
       now,
@@ -203,6 +208,21 @@ export function recover(sql: DB, now = Date.now()) {
   if (!s) return false;
   const end = deadline(s);
   return end !== null && end <= now && control(sql, s.id, "Expire", now);
+}
+export function focusedTime(
+  sql: DB,
+  field: "task" | "project",
+  id: string,
+  now = Date.now(),
+) {
+  const total = sql.getFirstSync<{ ms: number }>(
+    `SELECT coalesce(sum(elapsed),0) ms FROM focus_sessions WHERE ${field}=? AND ended IS NOT NULL AND mode NOT IN ('Short break','Long break')`,
+    id,
+  )!.ms;
+  const s = active(sql);
+  return (
+    total + (s && s[field] === id && !isBreak(s.mode) ? elapsed(s, now) : 0)
+  );
 }
 export function links(sql: DB) {
   return {

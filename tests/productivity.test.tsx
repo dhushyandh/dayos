@@ -12,6 +12,7 @@ import {
 } from "../src/core/habits";
 import {
   active,
+  focusedTime,
   history,
   preferences,
   startFocus,
@@ -303,36 +304,39 @@ test("weekly analytics count actual completions and scheduled goals", () => {
     tasks: { total: 1, done: 1, overdue: 0 },
   });
 });
-test("quick habit creation and one-tap logging use the existing session", () => {
-  const tree = render(
+test("quick habit creation and one-tap logging use the existing session", async () => {
+  const tree = await render(
     <Session.Provider value={session}>
       <HabitForm done={jest.fn()} />
     </Session.Provider>,
   );
-  fireEvent.changeText(screen.getByLabelText("Habit name"), "Morning walk");
-  fireEvent.press(screen.getByText("Save habit"));
-  tree.unmount();
-  render(
+  await fireEvent.changeText(
+    screen.getByLabelText("Habit name"),
+    "Morning walk",
+  );
+  await fireEvent.press(screen.getByText("Save habit"));
+  await tree.unmount();
+  await render(
     <Session.Provider value={session}>
       <Habits />
     </Session.Provider>,
   );
-  fireEvent.press(screen.getByLabelText("Log Morning walk"));
+  await fireEvent.press(screen.getByLabelText("Log Morning walk"));
   expect(timeline(sql, habits(sql)[0]!.id).at(localDay(new Date())).done).toBe(
     true,
   );
 });
-test("focus and insights screens render saved activity", () => {
-  const tree = render(
+test("focus and insights screens render saved activity", async () => {
+  const tree = await render(
     <Session.Provider value={session}>
       <Focus />
     </Session.Provider>,
   );
-  fireEvent.press(screen.getByText("Stopwatch"));
-  fireEvent.press(screen.getByText("Start stopwatch"));
+  await fireEvent.press(screen.getByText("Stopwatch"));
+  await fireEvent.press(screen.getByText("Start stopwatch"));
   expect(active(sql)?.mode).toBe("Stopwatch");
-  tree.unmount();
-  render(
+  await tree.unmount();
+  await render(
     <Session.Provider value={session}>
       <Insights />
     </Session.Provider>,
@@ -361,4 +365,46 @@ test("live stopwatch respects the local day even across daylight saving", () => 
     end = new Date("2026-03-09T00:00").getTime();
   startFocus(sql, { ...work, mode: "Stopwatch" }, preferences(sql), start);
   expect(insights(sql, "2026-03-08", end + minute).today.ms).toBe(end - start);
+});
+test("project attribution snapshots the task, counts live time once and ignores breaks", () => {
+  sql.runSync("UPDATE task_details SET project='pr' WHERE id='t'");
+  const id = startFocus(sql, { ...work, project: null }, preferences(sql), now);
+  expect(active(sql)?.project).toBe("pr");
+  control(sql, id, "Pause", now + minute);
+  control(sql, id, "Resume", now + 3 * minute);
+  const end = now + 4 * minute;
+  expect(focusedTime(sql, "task", "t", end)).toBe(2 * minute);
+  control(sql, id, "Stop", end);
+  sql.runSync("UPDATE task_details SET project=NULL WHERE id='t'");
+  startFocus(sql, { ...work, mode: "Short break" }, preferences(sql), end);
+  expect(active(sql)).toMatchObject({ task: null, project: null });
+  recover(sql, end + 10 * minute);
+  expect(focusedTime(sql, "task", "t")).toBe(2 * minute);
+  expect(focusedTime(sql, "project", "pr")).toBe(2 * minute);
+  expect(insights(sql, day, end + 10 * minute).today.ms).toBe(2 * minute);
+  complete(sql, ["t"], true, day);
+  expect(() =>
+    startFocus(sql, work, preferences(sql), end + 11 * minute),
+  ).toThrow("open task");
+});
+test("large focus lists page results without hiding later search matches", async () => {
+  for (let i = 0; i < 25; i++)
+    sql.runSync(
+      "INSERT INTO entries VALUES(?,1,2,'p','Task',?,'2026-12-15',0)",
+      "task" + i,
+      "Review " + i,
+    );
+  await render(
+    <Session.Provider value={session}>
+      <Focus />
+    </Session.Provider>,
+  );
+  await fireEvent.press(screen.getByText("Link a task or project"));
+  expect(screen.getByText("Show more links")).toBeTruthy();
+  await fireEvent.changeText(
+    screen.getByLabelText("Find task or project"),
+    "Review 24",
+  );
+  expect(screen.getByText("Task · Review 24")).toBeTruthy();
+  expect(screen.queryByText("Show more links")).toBeNull();
 });

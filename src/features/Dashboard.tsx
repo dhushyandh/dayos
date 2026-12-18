@@ -1,3 +1,4 @@
+import { useClock } from "../shared/useClock";
 import { Label, row, shadow, center } from "../shared/Mobile";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -567,13 +568,13 @@ function FocusClock() {
     session = active(sql),
     settings = preferences(sql),
     running = session?.running != null;
-  const [, tick] = useState(0);
+  const [now, tick] = useState(Date.now);
   useEffect(() => {
     if (!running) return;
-    const id = setInterval(() => tick((i) => i + 1), 1000);
+    const id = setInterval(() => tick(Date.now()), 1000);
     return () => clearInterval(id);
   }, [running]);
-  const time = session ? elapsed(session, Date.now()) : 0,
+  const time = session ? elapsed(session, now) : 0,
     Icon = running ? Pause : Play;
   return (
     <View style={{ ...row, justifyContent: "space-between", gap: 4 }}>
@@ -649,6 +650,7 @@ export function Tile({
   day: string;
   wide?: boolean;
 }) {
+  const now = useClock(name === "Reminders" ? 30000 : 0);
   const c = useColors(),
     style = useStyle(),
     { sql, run } = useActions(),
@@ -794,9 +796,15 @@ export function Tile({
           />
         )}
         {!planner && !!late && (
-          <Label size={small} color={c.accent}>
-            {late} overdue in Planner
-          </Label>
+          <Pressable
+            accessibilityRole="button"
+            style={{ minHeight: 44, justifyContent: "center" }}
+            onPress={() => show("Weekly review")}
+          >
+            <Label size={small} color={c.accent}>
+              {late} overdue · Review tasks ›
+            </Label>
+          </Pressable>
         )}
         {!rows.length &&
           empty("+ Add a task", () =>
@@ -1017,7 +1025,7 @@ export function Tile({
         <FocusClock />
       </>
     );
-  const jobs = reminders(sql, Date.now());
+  const jobs = reminders(sql, now);
   return (
     <>
       {heading(Bell, "Reminders", () => show("Alerts"), "View All")}
@@ -1158,7 +1166,7 @@ export function Dashboard({
               </View>
             );
           })}
-          {backupDue(sql, Date.now()) && (
+          {backupDue(sql, date.getTime()) && (
             <Button
               quiet
               label="Backup due · review copies"

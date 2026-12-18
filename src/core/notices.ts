@@ -1,3 +1,7 @@
+import {
+  AndroidImportance,
+  AndroidNotificationVisibility,
+} from "expo-notifications";
 import { enabled, local } from "./local";
 import { scheduled, habits, timeline } from "./habits";
 import { active, deadline } from "./focus";
@@ -321,6 +325,7 @@ export async function reconcile(
       old.state!,
     );
   }
+  let failed = false;
   for (const j of desired.values()) {
     if (native.has(j.id) || lookup(sql, j.id)?.state === "Dismissed") continue;
     sql.runSync(
@@ -335,20 +340,26 @@ export async function reconcile(
       j.revision,
       j.snoozed,
     );
-    await N.scheduleNotificationAsync({
-      identifier: j.id,
-      content: {
-        title: "DayOS",
-        body: privateAlerts ? generic : bodies[j.kind],
-        categoryIdentifier: "dayos_" + j.kind,
-        data: { job: j.id },
-      },
-      trigger: {
-        type: N.SchedulableTriggerInputTypes.DATE,
-        date: new Date(j.fire),
-        channelId: channel(j),
-      },
-    });
+    try {
+      await N.scheduleNotificationAsync({
+        identifier: j.id,
+        content: {
+          title: "DayOS",
+          body: privateAlerts ? generic : bodies[j.kind],
+          categoryIdentifier: "dayos_" + j.kind,
+          data: { job: j.id },
+        },
+        trigger: {
+          type: N.SchedulableTriggerInputTypes.DATE,
+          date: new Date(j.fire),
+          channelId: channel(j),
+        },
+      });
+    } catch {
+      // Keep this job pending for retry without starving the rest of the batch.
+      failed = true;
+      continue;
+    }
     if (
       sql.runSync(
         "UPDATE notification_jobs SET state='Scheduled' WHERE id=? AND state='Pending' AND fire=?",
@@ -358,6 +369,7 @@ export async function reconcile(
     )
       history(sql, j.id, "Scheduled");
   }
+  if (failed) throw new Error("Some reminders could not be scheduled.");
 }
 let chain = Promise.resolve();
 export function syncCalendar(sql: DB) {
@@ -390,8 +402,8 @@ async function setupChannels() {
   ] as const)
     await N.setNotificationChannelAsync(id, {
       name,
-      importance: N.AndroidImportance.DEFAULT,
-      lockscreenVisibility: N.AndroidNotificationVisibility.PRIVATE,
+      importance: AndroidImportance.DEFAULT,
+      lockscreenVisibility: AndroidNotificationVisibility.PRIVATE,
     });
   for (const kind of Object.keys(bodies)) {
     const actions = [

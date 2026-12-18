@@ -392,7 +392,6 @@ export function TransactionForm({
         />
       </View>
       <FormGroup>
-        {" "}
         <Field
           icon={AlignLeft}
           label="Description"

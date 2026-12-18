@@ -3,6 +3,10 @@ const fs = require("node:fs");
 const { unsignedRelease } = require("../plugins/release.cjs");
 const { expo } = require("../app.json");
 assert.equal(expo.version, "1.0.0");
+assert.match(
+  require("../package-lock.json").packages["node_modules/expo"].version,
+  /^58\./,
+);
 assert.equal(expo.android.versionCode, 2);
 assert.equal(expo.android.package, "in.dayos.personal");
 assert.equal(require("../package.json").version, expo.version);
@@ -32,6 +36,7 @@ if (process.argv.includes("--native")) {
     read("app/src/main/AndroidManifest.xml"),
     /expo.modules.notifications.default_notification_icon/,
   );
+  assert.match(read("gradle.properties"), /^android\.compileSdkVersion=37$/m);
   assert.match(read("gradle.properties"), /^android.targetSdkVersion=36$/m);
   const gradle = read("app/build.gradle");
   assert.equal(unsignedRelease(gradle), gradle);

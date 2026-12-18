@@ -1,7 +1,7 @@
 import { InputError } from "../core/ledger";
 import { useState } from "react";
 import { View } from "react-native";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { Brand, brand } from "../shared/Brand";
 import { AccountInput, Connection, initialize, Owner } from "../core/database";
 import {
@@ -110,7 +110,7 @@ export function Setup({
     [error, warn] = useState(""),
     [busy, wait] = useState(false),
     [enabled, setEnabled] = useState(false);
-  const { control, watch, setValue } = useForm<Profile>({
+  const { control, setValue } = useForm<Profile>({
     defaultValues: {
       name: "",
       currency: "INR",
@@ -119,7 +119,7 @@ export function Setup({
       lock: false,
     },
   });
-  const p = watch();
+  const p = useWatch({ control }) as Profile;
   function next(n: number) {
     warn("");
     go(n);

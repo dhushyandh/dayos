@@ -232,24 +232,27 @@ function value() {
     refresh: jest.fn(),
   } as unknown as NonNullable<React.ContextType<typeof Session>>;
 }
-test("widget move buttons persist order", () => {
-  render(
+test("widget move buttons persist order", async () => {
+  await render(
     <Session.Provider value={value()}>
       <Personalize />
     </Session.Provider>,
   );
-  fireEvent.press(screen.getByLabelText("Move Agenda up"));
+  await fireEvent.press(screen.getByLabelText("Move Agenda up"));
   expect(appearance(sql).widgets?.[0]).toBe("Agenda");
 });
-test("quick savings contribution uses the real allocation rules", () => {
+test("quick savings contribution uses the real allocation rules", async () => {
   const done = jest.fn();
-  render(
+  await render(
     <Session.Provider value={value()}>
       <Savings done={done} />
     </Session.Provider>,
   );
-  fireEvent.changeText(screen.getByLabelText("Contribution · INR"), "10.15");
-  fireEvent.press(screen.getByText("Set aside"));
+  await fireEvent.changeText(
+    screen.getByLabelText("Contribution · INR"),
+    "10.15",
+  );
+  await fireEvent.press(screen.getByText("Set aside"));
   expect(goals(sql, "2026-12-15")[0]?.total).toBe(1015);
   expect(done).toHaveBeenCalledTimes(1);
 });
@@ -412,14 +415,14 @@ test("snapshot pagination retains every row and refuses oversized attachments", 
   expect(() => snapshotText(sql)).toThrow(/8 MiB/);
   expect(jsonExport(sql)).not.toContain("note_files");
 });
-test("old preferences default to Daybreak and each local logo preserves other settings", () => {
+test("old preferences default to Daybreak and each local logo preserves other settings", async () => {
   sql.runSync(
     "INSERT INTO local_preferences VALUES(?,?)",
     "p",
     JSON.stringify({ haptics: false, priority: "High" }),
   );
   expect(local(sql).logo).toBe("Daybreak");
-  render(
+  await render(
     <Session.Provider value={value()}>
       <Personalize />
     </Session.Provider>,
@@ -432,7 +435,7 @@ test("old preferences default to Daybreak and each local logo preserves other se
     "Meridian",
     "Daybreak",
   ]) {
-    fireEvent.press(screen.getByLabelText(logo + " logo"));
+    await fireEvent.press(screen.getByLabelText(logo + " logo"));
     expect(local(sql)).toMatchObject({
       logo,
       priority: "High",
@@ -477,7 +480,7 @@ test("Today filters stale and dismissed reminders and resolves task titles", () 
     { id: "5", title: "Call studio", fire: 5 },
   ]);
 });
-test("expense category and payment pages retain the amount and save the selected category", () => {
+test("expense category and payment pages retain the amount and save the selected category", async () => {
   const session = value(),
     done = jest.fn();
   sql.execSync(
@@ -485,20 +488,20 @@ test("expense category and payment pages retain the amount and save the selected
   );
   session.wallets = sql.getAllSync("SELECT * FROM accounts");
   useSheet.getState().show("Expense");
-  render(
+  await render(
     <Session.Provider value={session}>
       <TransactionForm kind="Expense" duplicate={false} done={done} />
     </Session.Provider>,
   );
   const tap = (label: string) => fireEvent.press(screen.getByLabelText(label));
-  fireEvent.changeText(screen.getByLabelText("Amount · INR"), "12.50");
-  tap("Category");
-  tap("Books");
-  tap("Payment & date");
-  tap("Cash");
-  tap("Done");
+  await fireEvent.changeText(screen.getByLabelText("Amount · INR"), "12.50");
+  await tap("Category");
+  await tap("Books");
+  await tap("Payment & date");
+  await tap("Cash");
+  await tap("Done");
   expect(screen.getByDisplayValue("12.50")).toBeTruthy();
-  tap("Save expense");
+  await tap("Save expense");
   expect(done).toHaveBeenCalledTimes(1);
   expect(
     sql.getFirstSync(

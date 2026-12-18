@@ -50,11 +50,17 @@ export function Agenda({
   return (
     <>
       <Card>
-        <View style={row}>
+        <View style={[row, { flexWrap: "wrap" }]}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Open calendar"
-            style={{ ...row, gap: 4, flex: 1, minHeight: 40 }}
+            style={{
+              ...row,
+              gap: 4,
+              flex: 1,
+              flexBasis: short ? "100%" : 0,
+              minHeight: 44,
+            }}
             onPress={() => go("Calendar")}
           >
             <Label font="Serif" size={20} style={{ flexShrink: 1 }}>
@@ -94,7 +100,10 @@ export function Agenda({
             <ChevronRight color={c.sub} size={18} />
           </Pressable>
         </View>
-        <View style={row} onLayout={(e) => set(e.nativeEvent.layout.width)}>
+        <View
+          style={[row, { flexWrap: "wrap", justifyContent: "center" }]}
+          onLayout={(e) => set(e.nativeEvent.layout.width)}
+        >
           {Array.from({ length: 7 }, (_, i) => {
             const d = plus(start, i),
               chosen = day === d,
@@ -112,6 +121,7 @@ export function Agenda({
                 onPress={() => select(d)}
                 style={{
                   flex: 1,
+                  minWidth: Math.max(36, 32 * fontScale),
                   backgroundColor: chosen ? c.accent : "transparent",
                   alignItems: "center",
                   paddingVertical: 6,

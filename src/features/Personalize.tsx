@@ -1,3 +1,4 @@
+import { useClock } from "../shared/useClock";
 import { LogoPicker } from "../shared/Brand";
 import { local, saveLocal } from "../core/local";
 import { useState } from "react";
@@ -223,6 +224,7 @@ export function Savings({ done }: { done: () => void }) {
   );
 }
 export function Extra({ name, day }: { name: string; day: string }) {
+  const now = useClock();
   const {
       c: { sql },
     } = useSession(),
@@ -263,7 +265,7 @@ export function Extra({ name, day }: { name: string; day: string }) {
   if (name === "Reminders") {
     const jobs = sql.getAllSync<{ id: string; kind: string; fire: number }>(
       "SELECT id,kind,fire FROM notification_jobs WHERE state IN ('Scheduled','Pending') AND fire>? ORDER BY fire LIMIT 4",
-      Date.now(),
+      now,
     );
     return (
       <>

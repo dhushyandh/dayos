@@ -14,7 +14,13 @@ import { NoteEditor, JournalEditor } from "./notes/Editor";
 import { useRef, useEffect, type ReactNode } from "react";
 import { Accounts } from "./Pages";
 import { Plans, PlanPage } from "./finance/Plans";
-import { TodayTasks, TaskDetails, ProjectList } from "./tasks/Planner";
+import { Capture } from "./tasks/Capture";
+import {
+  WeeklyReview,
+  TodayTasks,
+  TaskDetails,
+  ProjectList,
+} from "./tasks/Planner";
 import { PageContext, localDay, useSheet, useSession } from "../core/session";
 import { EventForm, Calendar } from "./calendar/Calendar";
 import { TaskForm, ProjectForm } from "./tasks/Editor";
@@ -115,6 +121,7 @@ function Launcher({ menu }: { menu: boolean }) {
     show = useSheet((s) => s.show);
   return (
     <>
+      {!menu && <Capture />}
       {(menu ? explore : quick).map(([title, items]) => (
         <View key={title} style={{ gap: 10 }}>
           <Type kind="section">{title}</Type>
@@ -200,7 +207,7 @@ function PageScreen({ active, menu }: { active: boolean; menu?: ReactNode }) {
       useSheet(),
     color = useColors();
   const dirty = useRef(false);
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   useEffect(() => scroll.current?.scrollTo({ y: 0, animated: false }), [step]);
   const group = groups.find((g) => g === mode);
   const panel =
@@ -216,6 +223,7 @@ function PageScreen({ active, menu }: { active: boolean; menu?: ReactNode }) {
     mode === "New debt" ||
     mode === "New payment plan" ||
     mode === "Project details" ||
+    mode === "Weekly review" ||
     mode === "Task details" ||
     mode === "Schedule" ||
     mode === "Today’s tasks" ||
@@ -386,6 +394,8 @@ function PageScreen({ active, menu }: { active: boolean; menu?: ReactNode }) {
             (menu ?? <Launcher menu />)
           ) : mode === "Choose" ? (
             <Launcher menu={false} />
+          ) : mode === "Weekly review" ? (
+            <WeeklyReview />
           ) : mode === "Task details" ? (
             <TaskDetails />
           ) : mode === "Project details" ? (

@@ -99,7 +99,7 @@ function Avatar({ name, image }: { name: string; image: string }) {
     </View>
   );
 }
-function Personal({ dirty }: { dirty: MutableRefObject<boolean> }) {
+function Personal({ dirty: dirtyRef }: { dirty: MutableRefObject<boolean> }) {
   const {
       p,
       c: { sql },
@@ -117,7 +117,7 @@ function Personal({ dirty }: { dirty: MutableRefObject<boolean> }) {
     editing = mode === "Edit profile";
   const activity = summary(sql);
   function change(patch: Partial<typeof draft>) {
-    dirty.current = true;
+    dirtyRef.current = true;
     set((old) => ({ ...old, ...patch }));
     report("");
   }
@@ -164,7 +164,7 @@ function Personal({ dirty }: { dirty: MutableRefObject<boolean> }) {
       savePersonal(sql, p.id, draft.name, draft, draft.image);
       const next = { ...p, name: draft.name.trim() };
       (profileSaved ?? edit)(next);
-      dirty.current = false;
+      dirtyRef.current = false;
       back(key);
     } catch {
       report(

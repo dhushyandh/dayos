@@ -1,3 +1,4 @@
+import { useClock } from "../../shared/useClock";
 import {
   enabled,
   local,
@@ -38,6 +39,7 @@ const options = [
   ["quiet_end", "Quiet hours end"],
 ] as const;
 export function Alerts({ settings = false }: { settings?: boolean }) {
+  const now = useClock();
   const hour12 = useStyle().clock === "12-hour";
   const {
       c: { sql },
@@ -72,7 +74,7 @@ export function Alerts({ settings = false }: { settings?: boolean }) {
     section === "Upcoming"
       ? sql.getAllSync<Job>(
           "SELECT * FROM notification_jobs WHERE state IN ('Scheduled','Pending') AND fire>? ORDER BY fire LIMIT 50",
-          Date.now(),
+          now,
         )
       : [];
   const log =
@@ -478,6 +480,7 @@ export function Review({ done }: { done: () => void }) {
   );
 }
 function Actions({ j, done }: { j: Job; done: () => void }) {
+  const now = useClock();
   const {
     c: { sql },
   } = useSession();
@@ -485,7 +488,7 @@ function Actions({ j, done }: { j: Job; done: () => void }) {
     return null;
   return (
     <Row>
-      {j.fire <= Date.now() && (
+      {j.fire <= now && (
         <Button
           quiet
           label="Snooze 10 min"

@@ -56,6 +56,7 @@ type Mode =
   | "Plan details"
   | "New payment plan"
   | "New debt"
+  | "Weekly review"
   | "Task details"
   | "Project details"
   | "Edit profile"
@@ -68,6 +69,7 @@ export type PageParams = {
   target?: string;
   initialProject?: string;
   initialDay?: string;
+  seed?: { title: string; notes?: string[]; description?: string };
   purpose?: Appointment;
   entry?: Transaction;
   duplicate: boolean;
@@ -82,6 +84,7 @@ type Navigation = PageParams & {
     initialProject?: string,
     initialDay?: string,
     purpose?: Appointment,
+    seed?: PageParams["seed"],
   ) => void;
   show: (mode: Mode, entry?: Transaction, duplicate?: boolean) => void;
 };
@@ -93,6 +96,7 @@ const root: PageParams = {
   target: undefined,
   initialProject: undefined,
   initialDay: undefined,
+  seed: undefined,
   purpose: undefined,
   entry: undefined,
 };
@@ -108,6 +112,8 @@ function visit(state: Navigation, params: Partial<PageParams>) {
       p.duplicate === next.duplicate &&
       p.initialProject === next.initialProject &&
       p.initialDay === next.initialDay &&
+      p.seed?.title === next.seed?.title &&
+      p.seed?.notes?.[0] === next.seed?.notes?.[0] &&
       p.purpose === next.purpose,
   );
   if (index >= 0)
@@ -152,9 +158,9 @@ const navigation = create<Navigation>((set) => ({
       const pages = state.pages.slice(0, -1);
       return { ...(pages.at(-1) ?? root), pages };
     }),
-  editor: (mode, target, initialProject, initialDay, purpose) =>
+  editor: (mode, target, initialProject, initialDay, purpose, seed) =>
     set((state) =>
-      visit(state, { mode, target, initialProject, initialDay, purpose }),
+      visit(state, { mode, target, initialProject, initialDay, purpose, seed }),
     ),
   show: (mode, entry, duplicate = false) =>
     set((state) => visit(state, { mode, entry, duplicate })),

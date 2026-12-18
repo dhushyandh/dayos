@@ -9,7 +9,7 @@ import {
   useColors,
 } from "../../shared/ui";
 import { useState, useEffect } from "react";
-import { Alert, View, AppState } from "react-native";
+import { Alert, View, AppState, useWindowDimensions } from "react-native";
 import { useSession, useSheet, localDay } from "../../core/session";
 import { message } from "../../core/ledger";
 import {
@@ -126,6 +126,11 @@ function Start({ last }: { last?: Session }) {
       long: String(settings.long),
       countdown: String(settings.countdown),
     });
+  const [limit, more] = useState(20);
+  const matches = (r: { name: string }) =>
+    r.name.toLowerCase().includes(filter.trim().toLowerCase());
+  const matchedTasks = open ? options.tasks.filter(matches) : [],
+    matchedProjects = open ? options.projects.filter(matches) : [];
   const key = mode === "Stopwatch" ? null : lengthKey[mode];
   function start() {
     try {
@@ -204,44 +209,47 @@ function Start({ last }: { last?: Session }) {
               <Field
                 label="Find task or project"
                 value={filter}
-                onChangeText={find}
+                onChangeText={(text) => {
+                  find(text);
+                  more(20);
+                }}
               />
               {!options.tasks.length && !options.projects.length && (
                 <Type tone="sub">
                   Create a task or project in Planner first.
                 </Type>
               )}
-              {options.tasks
-                .filter((t) =>
-                  t.name.toLowerCase().includes(filter.toLowerCase()),
-                )
-                .map((t) => (
-                  <Button
-                    key={t.id}
-                    label={"Task · " + t.name}
-                    quiet={task !== t.id}
-                    onPress={() => {
-                      link(task === t.id ? null : t.id);
-                      assign(task === t.id ? null : t.project);
-                    }}
-                  />
-                ))}
-              {options.projects
-                .filter((p) =>
-                  p.name.toLowerCase().includes(filter.toLowerCase()),
-                )
-                .map((p) => (
-                  <Button
-                    key={p.id}
-                    label={"Project · " + p.name}
-                    quiet={project !== p.id}
-                    onPress={() => {
-                      assign(project === p.id ? null : p.id);
-                      if (options.tasks.find((t) => t.id === task)?.project)
-                        link(null);
-                    }}
-                  />
-                ))}
+              {matchedTasks.slice(0, limit).map((t) => (
+                <Button
+                  key={t.id}
+                  label={"Task · " + t.name}
+                  quiet={task !== t.id}
+                  onPress={() => {
+                    link(task === t.id ? null : t.id);
+                    assign(task === t.id ? null : t.project);
+                  }}
+                />
+              ))}
+              {matchedProjects.slice(0, limit).map((p) => (
+                <Button
+                  key={p.id}
+                  label={"Project · " + p.name}
+                  quiet={project !== p.id}
+                  onPress={() => {
+                    assign(project === p.id ? null : p.id);
+                    if (options.tasks.find((t) => t.id === task)?.project)
+                      link(null);
+                  }}
+                />
+              ))}
+              {Math.max(matchedTasks.length, matchedProjects.length) >
+                limit && (
+                <Button
+                  quiet
+                  label="Show more links"
+                  onPress={() => more(limit + 20)}
+                />
+              )}
             </>
           )}
         </>
@@ -375,6 +383,8 @@ export function Insights() {
     return () => clearInterval(timer);
   }, []);
   const first = useStyle().first_day;
+  const { width, fontScale } = useWindowDimensions(),
+    compact = width / fontScale < 345;
   const data = insights(sql, localDay(new Date(now)), now, first),
     tasks = data.tasks;
   return (
@@ -389,37 +399,58 @@ export function Insights() {
       <Type tone="sub">
         Study {display(data.study)} · Work {display(data.work)}
       </Type>
-      <View style={{ flexDirection: "row", gap: 4 }}>
-        {data.rows.map((r, i) => (
-          <View key={r.day} style={{ flex: 1, alignItems: "center", gap: 6 }}>
-            <Type kind="label">{Math.floor(r.ms / 60000)}</Type>
-            <View
-              style={{
-                height: 90,
-                justifyContent: "flex-end",
-                backgroundColor: c.muted,
-                width: 14,
-                borderRadius: 7,
-              }}
-            >
-              <View
-                style={{
-                  height: data.peak.ms ? (90 * r.ms) / data.peak.ms : 0,
-                  borderRadius: 7,
-                  backgroundColor: r.day === data.today.day ? c.accent : c.sage,
-                }}
-              />
+      {compact ? (
+        <View style={{ gap: 8 }}>
+          {data.rows.map((r, i) => (
+            <View key={r.day} accessibilityLabel={r.day}>
+              <Type kind="small">
+                {weekdays[(i + (first === "Sunday" ? 6 : 0)) % 7]} ·{" "}
+                {Math.floor(r.ms / 60000)} min · {r.tasks}{" "}
+                {r.tasks === 1 ? "task" : "tasks"}
+              </Type>
+              <Meter value={r.ms} total={data.peak.ms} />
             </View>
-            <Type kind="label">
-              {weekdays[(i + (first === "Sunday" ? 6 : 0)) % 7]}
-            </Type>
-            <Type kind="small">{r.tasks}</Type>
+          ))}
+        </View>
+      ) : (
+        <>
+          <View style={{ flexDirection: "row", gap: 4 }}>
+            {data.rows.map((r, i) => (
+              <View
+                key={r.day}
+                style={{ flex: 1, alignItems: "center", gap: 6 }}
+              >
+                <Type kind="label">{Math.floor(r.ms / 60000)}</Type>
+                <View
+                  style={{
+                    height: 90,
+                    justifyContent: "flex-end",
+                    backgroundColor: c.muted,
+                    width: 14,
+                    borderRadius: 7,
+                  }}
+                >
+                  <View
+                    style={{
+                      height: data.peak.ms ? (90 * r.ms) / data.peak.ms : 0,
+                      borderRadius: 7,
+                      backgroundColor:
+                        r.day === data.today.day ? c.accent : c.sage,
+                    }}
+                  />
+                </View>
+                <Type kind="label">
+                  {weekdays[(i + (first === "Sunday" ? 6 : 0)) % 7]}
+                </Type>
+                <Type kind="small">{r.tasks}</Type>
+              </View>
+            ))}
           </View>
-        ))}
-      </View>
-      <Type kind="small" tone="sub">
-        Focus minutes above · tasks completed below
-      </Type>
+          <Type kind="small" tone="sub">
+            Focus minutes above · tasks completed below
+          </Type>
+        </>
+      )}
       {data.peak.ms > 0 && <Type>Most focus time · {data.peak.day}</Type>}
       <Type kind="section">Habits</Type>
       <Type>
@@ -439,6 +470,7 @@ export function Insights() {
           ? " · " + Math.round((100 * tasks.done) / tasks.total) + "%"
           : ""}
       </Type>
+      <Button label="Weekly review" onPress={() => show("Weekly review")} />
       <Meter value={tasks.done} total={tasks.total} />
       <Row>
         <Button quiet label="Habits" onPress={() => show("Habits")} />

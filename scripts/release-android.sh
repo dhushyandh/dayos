@@ -3,8 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 fail() { echo "$1" >&2; exit 2; }
 sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
-[[ -n "$sdk" && -f "$sdk/platforms/android-36/android.jar" ]] || fail "Missing Android SDK platform 36. Set ANDROID_HOME to a provisioned SDK."
-tools="$sdk/build-tools/${DAYOS_BUILD_TOOLS:-36.0.0}"
+[[ -n "$sdk" && -f "$sdk/platforms/android-37/android.jar" ]] || fail "Missing Android SDK platform 37. Set ANDROID_HOME to a provisioned SDK."
+tools="$sdk/build-tools/${DAYOS_BUILD_TOOLS:-37.0.0}"
 for tool in zipalign apksigner aapt; do
   [[ -x "$tools/$tool" ]] || fail "Missing $tools/$tool"
 done

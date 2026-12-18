@@ -19,7 +19,7 @@ import {
   organise,
   moveNote,
 } from "../../core/notes";
-import { exportText } from "../../core/markdown";
+import { lines, exportText } from "../../core/markdown";
 import { verify } from "../../core/device";
 import { message } from "../../core/ledger";
 import { Button, Type, Row, Field, Choices } from "../../shared/ui";
@@ -30,27 +30,27 @@ type Props = { done: () => void; dirty: { current: boolean } };
 function useWriting<T extends { updated: number }>(
   initial: T,
   write: (d: T) => T,
-  dirty: Props["dirty"],
+  dirtyRef: Props["dirty"],
 ) {
   const [d, set] = useState(initial),
     latest = useRef(initial),
     [error, warn] = useState("");
   useEffect(() => {
-    dirty.current = false;
+    dirtyRef.current = false;
     return () => {
-      dirty.current = false;
+      dirtyRef.current = false;
     };
-  }, [dirty]);
+  }, [dirtyRef]);
   function change(patch: Partial<T>) {
     const next = { ...latest.current, ...patch };
     try {
       const saved = write(next);
       latest.current = { ...next, updated: saved.updated };
-      dirty.current = false;
+      dirtyRef.current = false;
       warn("");
     } catch (e) {
       latest.current = next;
-      dirty.current = true;
+      dirtyRef.current = true;
       warn(message(e));
     }
     set(latest.current);
@@ -187,6 +187,7 @@ function NoteWriting({ dirty, done, initial }: Props & { initial: Note }) {
     (n) => saveNote(sql, p.id, n),
     dirty,
   );
+  const editor = useSheet((s) => s.editor);
   const [tab, select] = useState("Write"),
     [tools, toggle] = useState(false);
   const cursor = useRef({ start: 0, end: 0 });
@@ -276,6 +277,40 @@ function NoteWriting({ dirty, done, initial }: Props & { initial: Note }) {
         <Type>Add a title or some text to save your note first.</Type>
       ) : (
         <>
+          {!error && (
+            <>
+              <Button
+                label="Create linked task"
+                onPress={() =>
+                  editor("Task", undefined, undefined, undefined, undefined, {
+                    title: d.title || d.body.split("\n")[0]!.slice(0, 4000),
+                    notes: [d.id],
+                  })
+                }
+              />
+              {lines(d.body)
+                .filter(
+                  (l) => l.type === "check" && !l.checked && l.value.trim(),
+                )
+                .map((l) => (
+                  <Button
+                    key={l.index}
+                    quiet
+                    label={"Task · " + l.value}
+                    onPress={() =>
+                      editor(
+                        "Task",
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined,
+                        { title: l.value.slice(0, 4000), notes: [d.id] },
+                      )
+                    }
+                  />
+                ))}
+            </>
+          )}
           <Row>
             <Button
               label={d.pinned ? "Unpin" : "Pin"}

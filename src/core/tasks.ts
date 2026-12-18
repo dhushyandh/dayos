@@ -1,3 +1,4 @@
+import { localDay } from "./session";
 import type { SQLiteDatabase as DB } from "expo-sqlite";
 import { randomUUID } from "expo-crypto";
 import { dateValid, InputError } from "./ledger";
@@ -232,6 +233,48 @@ export function following(day: string, rule: Draft["repeat"], anchor: string) {
   }
   return nextDue(day, rule, anchor)!;
 }
+// Completion consumes missed slots without manufacturing history.
+export function nextOccurrence(
+  t: Pick<Task, "due" | "repeat" | "anchor">,
+  today: string,
+) {
+  const { repeat, due, anchor } = t;
+  if (repeat === "Never") return "";
+  const base = due > today ? due : today;
+  if (repeat === "Weekly")
+    return plus(due, 7 * (Math.floor(days(due, base) / 7) + 1));
+  if (repeat === "Daily" || repeat === "Weekdays")
+    return following(base, repeat, anchor);
+  let next = following(due, repeat, anchor);
+  while (next <= today) next = following(next, repeat, anchor);
+  return next;
+}
+
+export function reschedule(sql: DB, ids: string[], due: string) {
+  if (!due || !valid(due)) throw new InputError("Choose a valid due date.");
+  sql.withTransactionSync(() => {
+    for (const id of new Set(ids)) {
+      const t = task(sql, id);
+      if (t.done || t.status === "Cancelled")
+        throw new InputError("Only open tasks can move.");
+      const start = t.start > due ? due : t.start;
+      sql.runSync(
+        "UPDATE task_details SET due=?,anchor=?,start=?,status=CASE WHEN status='Inbox' THEN 'To do' ELSE status END, pristine=0 WHERE id=?",
+        due,
+        t.due === due ? t.anchor : due,
+        start,
+        id,
+      );
+      sql.runSync(
+        "UPDATE entries SET day=?,updated=? WHERE id=?",
+        due,
+        Date.now(),
+        id,
+      );
+    }
+  });
+}
+
 function write(
   sql: DB,
   profile: string,
@@ -384,7 +427,8 @@ export function complete(sql: DB, ids: string[], done: boolean, today: string) {
       );
       if (done && t.repeat !== "Never") {
         const d = readDraft(sql, t),
-          due = following(t.due, t.repeat, t.anchor);
+          due = nextOccurrence(t, today);
+        if (!valid(due)) continue;
         write(
           sql,
           t.profile,
@@ -443,7 +487,14 @@ export type Filter = {
   search?: string;
   status?: string;
   manual?: boolean;
+  through?: string;
 };
+export function overdueCount(sql: DB, today: string) {
+  return sql.getFirstSync<{ n: number }>(
+    "SELECT count(*) n FROM task_details d JOIN entries e ON e.id=d.id WHERE e.done=0 AND d.status<>'Cancelled' AND d.due<>'' AND d.due<?",
+    today,
+  )!.n;
+}
 export function tasks(sql: DB, today: string, f: Filter) {
   const open = "e.done=0 AND d.status<>'Cancelled'";
   const scopes: Record<Scope, string> = {
@@ -458,6 +509,10 @@ export function tasks(sql: DB, today: string, f: Filter) {
   const where = [scopes[f.view]],
     args: string[] = [];
   if (["Today", "Upcoming", "Overdue"].includes(f.view)) args.push(today);
+  if (f.through) {
+    where.push("d.due<=?");
+    args.push(f.through);
+  }
   if (f.priority) {
     where.push("d.priority=?");
     args.push(f.priority);
@@ -484,7 +539,7 @@ export function tasks(sql: DB, today: string, f: Filter) {
     ? "d.position"
     : f.view === "Completed"
       ? "d.completed DESC,d.position"
-      : "e.done,d.status='Cancelled',d.due='',d.due,d.position";
+      : "e.done,d.status='Cancelled',d.due='',d.due,CASE d.priority WHEN 'Urgent' THEN 0 WHEN 'High' THEN 1 WHEN 'Normal' THEN 2 ELSE 3 END,d.position";
   return sql.getAllSync<Task>(
     query + " WHERE " + where.join(" AND ") + " ORDER BY " + order,
     ...args,
@@ -542,9 +597,17 @@ export function attach(
   });
 }
 export function reminderJobs(sql: DB, now: number) {
-  return sql
-    .getAllSync<{ id: string; due: string; remind: string }>(
-      `SELECT d.id,d.due,d.remind FROM task_details d JOIN entries e ON d.id=e.id WHERE e.done=0 AND d.status<>'Cancelled' AND remind<>'' AND due<>'' ORDER BY due,remind`,
+  const today = localDay(new Date(now));
+  // Evaluate today's wall times locally (including DST), then fetch only the nearest future jobs.
+  const query = `SELECT d.id,d.due,d.remind FROM task_details d JOIN entries e ON d.id=e.id WHERE e.done=0 AND d.status<>'Cancelled' AND remind<>'' AND due`;
+  type Reminder = { id: string; due: string; remind: string };
+  const rows = sql.getAllSync<Reminder>(query + "=?", today);
+  return rows
+    .concat(
+      sql.getAllSync<Reminder>(
+        query + ">? ORDER BY due,remind,d.id LIMIT 40",
+        today,
+      ),
     )
     .map((t) => {
       const date = new Date(t.due + "T" + t.remind + ":00");
@@ -555,5 +618,8 @@ export function reminderJobs(sql: DB, now: number) {
       };
     })
     .filter((x) => x.date.getTime() > now)
+    .sort(
+      (a, b) => a.date.getTime() - b.date.getTime() || a.id.localeCompare(b.id),
+    )
     .slice(0, 40);
 }

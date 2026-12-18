@@ -1,3 +1,5 @@
+import { useClock } from "../../shared/useClock";
+import { focusedTime, display } from "../../core/focus";
 import { Header, TabsRow } from "../Dashboard";
 import { Agenda } from "./Agenda";
 import { saved } from "../../shared/feedback";
@@ -41,6 +43,8 @@ import {
   readDraft,
   projectDraft,
   tasks,
+  overdueCount,
+  reschedule,
   changeStatus,
   duplicate,
   complete,
@@ -237,8 +241,8 @@ function TaskRow({
 }
 export function TaskDetails() {
   const { sql, act, editor, color } = useWork(),
-    { target, initialDay } = useSheet(),
-    day = initialDay ?? localDay(new Date());
+    { target } = useSheet(),
+    now = useClock();
   if (
     !target ||
     !sql.getFirstSync("SELECT id FROM task_details WHERE id=?", target)
@@ -246,6 +250,7 @@ export function TaskDetails() {
     return <Type>Task unavailable.</Type>;
   const t = task(sql, target),
     detail = readDraft(sql, t),
+    eventId = /\ndayos-event:([^\n]+)$/.exec(detail.description)?.[1],
     cancelled = t.status === "Cancelled";
   return (
     <View style={{ gap: 10 }}>
@@ -254,15 +259,35 @@ export function TaskDetails() {
         {t.done ? "Completed" : t.status} · {t.priority}
         {t.due ? " · " + t.due : ""}
       </Type>
+      <Type kind="small">
+        Focus · {display(focusedTime(sql, "task", t.id, now))}
+        {t.minutes ? " of " + t.minutes + " min" : ""}
+      </Type>
+      {!t.done && !cancelled && <MoveTasks ids={[t.id]} />}
+      {!!t.checks && <Progress total={t.checks} finished={t.checked} />}
       {!cancelled && (
         <Button
           label={t.done ? "Reopen" : "Complete"}
-          onPress={() => act(() => complete(sql, [t.id], !t.done, day))}
+          onPress={() =>
+            act(() => complete(sql, [t.id], !t.done, localDay(new Date())))
+          }
         />
       )}
       {detail && (
         <View style={{ gap: 10, paddingVertical: 12 }}>
-          {!!detail.description && <Type>{detail.description}</Type>}
+          {!!detail.description && (
+            <Type>
+              {detail.description.replace(/\ndayos-event:[^\n]+$/, "")}
+            </Type>
+          )}
+          {eventId &&
+            !!sql.getFirstSync("SELECT 1 FROM events WHERE id=?", eventId) && (
+              <Button
+                quiet
+                label="Open linked event"
+                onPress={() => editor("Event", eventId)}
+              />
+            )}
           {!!t.start && <Type kind="small">Start · {t.start}</Type>}
           {!!t.completed && (
             <Type kind="small">
@@ -313,7 +338,7 @@ export function TaskDetails() {
               label="Duplicate"
               onPress={() =>
                 act(() => {
-                  duplicate(sql, t.id, day);
+                  duplicate(sql, t.id, localDay(new Date()));
                   saved("Copy added to All tasks");
                 })
               }
@@ -348,7 +373,9 @@ function TaskList({
     [undo, remember] = useState<string[]>([]),
     [limit, setLimit] = useState(compact ? 5 : 20);
   const visible = rows.slice(0, limit),
-    ids = rows.filter((t) => selection.includes(t.id)).map((t) => t.id);
+    keys = new Set(selection),
+    picked = rows.filter((t) => keys.has(t.id)),
+    ids = picked.map((t) => t.id);
   const selecting = ids.length > 0,
     eligible = rows.filter((t) => t.status !== "Cancelled");
   function finish(items: Task[], value: boolean) {
@@ -356,13 +383,13 @@ function TaskList({
       .filter((t) => !!t.done !== value && t.status !== "Cancelled")
       .map((t) => t.id);
     if (!selected.length) return;
-    if (act(() => complete(sql, selected, value, day))) {
+    if (act(() => complete(sql, selected, value, localDay(new Date())))) {
       mark([]);
       saved(value ? "Completed" : "Reopened");
       remember(value ? selected : []);
     }
   }
-  const picked = rows.filter((t) => ids.includes(t.id));
+
   const movable =
     picked.length === 1 ? rows.findIndex((t) => t.id === ids[0]) : -1;
   function move(delta: number) {
@@ -397,6 +424,9 @@ function TaskList({
             <View style={{ flex: 1 }} />
             <Link label="Clear" press={() => mark([])} />
           </Row>
+          {picked.every((t) => !t.done && t.status !== "Cancelled") && (
+            <MoveTasks ids={ids} clear={() => mark([])} />
+          )}
           <Row>
             <Button
               quiet
@@ -498,10 +528,51 @@ function TaskList({
     </View>
   );
 }
+function MoveTasks({ ids, clear }: { ids: string[]; clear?: () => void }) {
+  const { sql, act } = useWork();
+  function move(n: number) {
+    const due = plus(localDay(new Date()), n);
+    if (act(() => reschedule(sql, ids, due))) {
+      clear?.();
+      saved("Moved to " + due);
+    }
+  }
+  return (
+    <Row>
+      <Button quiet label="Move to today" onPress={() => move(0)} />
+      <Button quiet label="Tomorrow" onPress={() => move(1)} />
+    </Row>
+  );
+}
+export function WeeklyReview() {
+  const { sql } = useWork(),
+    day = localDay(new Date(useClock()));
+  const [view, set] = useState<"Overdue" | "Inbox" | "Upcoming">("Overdue");
+  const rows = tasks(sql, day, {
+    view,
+    through: view === "Upcoming" ? plus(day, 7) : undefined,
+  });
+  return (
+    <>
+      <Choices
+        values={["Overdue", "Inbox", "Upcoming"] as const}
+        value={view}
+        set={set}
+      />
+      <Type kind="small" tone="sub">
+        {rows.length}{" "}
+        {view === "Upcoming" ? "due in the next 7 days" : view.toLowerCase()} ·
+        Hold a task to move several. Moving a repeating task resets its
+        schedule.
+      </Type>
+      <TaskList key={view} rows={rows} day={day} />
+    </>
+  );
+}
 export function TodayTasks({ day }: { day: string }) {
   const { sql, editor } = useWork(),
     rows = tasks(sql, day, { view: "Today" }),
-    late = tasks(sql, day, { view: "Overdue" }).length;
+    late = overdueCount(sql, day);
   return (
     <View style={{ gap: 8 }}>
       <Row>
@@ -510,9 +581,10 @@ export function TodayTasks({ day }: { day: string }) {
         <Link label="+ Task" press={() => editor("Task")} />
       </Row>
       {!!late && (
-        <Type tone="accent" kind="small">
-          {late} overdue · Review in Planner
-        </Type>
+        <Link
+          label={late + " overdue · Review tasks"}
+          press={() => editor("Weekly review")}
+        />
       )}
       <TaskList compact rows={rows} day={day} />
     </View>
@@ -526,6 +598,7 @@ export function ProjectList({
   detail?: string;
 }) {
   const { sql, color, editor, p } = useWork(),
+    now = useClock(),
     list = projects(sql).filter((p) => !detail || p.id === detail),
     day = localDay(new Date());
   return (
@@ -589,6 +662,10 @@ export function ProjectList({
             </Row>
             {links && (
               <>
+                <Type>
+                  Focus ·{" "}
+                  {display(focusedTime(sql, "project", project.id, now))}
+                </Type>
                 {!!project.description && <Type>{project.description}</Type>}
                 <Type kind="section">Tasks</Type>
                 <TaskList
@@ -730,6 +807,7 @@ export function Planner({ onMenu }: { onMenu?: () => void } = {}) {
         />
       ) : (
         <>
+          <Link label="Weekly review" press={() => editor("Weekly review")} />
           <Row>
             <Type kind="section">
               {f.view === "All" ? "All tasks" : f.view}

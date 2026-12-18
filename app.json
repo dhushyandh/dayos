@@ -10,7 +10,6 @@
       "android"
     ],
     "jsEngine": "hermes",
-    "newArchEnabled": true,
     "android": {
       "package": "in.dayos.personal",
       "allowBackup": false,
@@ -63,7 +62,7 @@
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
             "targetSdkVersion": 36,
-            "compileSdkVersion": 36
+            "compileSdkVersion": 37
           }
         }
       ]

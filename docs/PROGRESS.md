@@ -1,3 +1,14 @@
+# DayOS · Day 4 productivity review · December 18, 2026
+
+Branch `feat/productivity-release` uses Expo 58.1.4, React Native 0.88.2 and React 19.3.0. The December 24 target remains gated on signed physical Android acceptance. Leave main unchanged pending review.
+
+- Today opens overdue review. Planner and Insights open the same Overdue, Inbox and next-seven-day lists. Move one or several open tasks, see checklist progress, or sort same-date work by priority. Manual order stays available.
+- Recurring completion creates only the next future occurrence, retaining actual history, calendar anchors and undo protection. The quick task field supports Inbox, Today, Tomorrow and a prefilled editor. Saved note checklists and event follow-ups open linked task drafts.
+- Task and project details show focus time. Project attribution is captured at session start. Existing timer recovery and daily segment math passed midnight, pause and restart cases. Focus search renders links in batches. Overdue counts avoid loading the entire backlog. Future reminder reads are bounded and a failed schedule no longer blocks later jobs.
+- Reviewed Today, agenda, calendar, habits, focus, weekly metrics and reminder paths. Habit scheduling and historical logs remain unchanged. No changes to migrations, financial calculations, database v10 or portable format v9.
+
+Passed strict TypeScript, lint, 159 Jest tests across 13 suites in Asia/Kolkata and 53 targeted reruns in America/New_York. Passed host SQLite and SQLCipher checks, alignment fixtures, release guard, shell syntax, offline Expo dependency check, clean Android prebuild configuration and Hermes export. The four-width component checks exercise selected controls at 140% text. No device rendering, native compilation, signing, installation, OS alert delivery or hardware performance result is implied. See [qualification checklist](TESTING.md#december-18-productivity-qualification).
+
 # DayOS · Translucent child pages · December 17, 2026
 
 Branch feat/frosted-pages from 2bf28f6. A child page softens the immediate parent and keeps controls sharp. Deeper pages retain state with display disabled. Security, privacy, backup, storage, journal and profile flows retain opaque backgrounds. Android versions before API 31 use solid colors.

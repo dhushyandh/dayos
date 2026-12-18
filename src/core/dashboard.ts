@@ -1,7 +1,7 @@
 import type { SQLiteDatabase as DB } from "expo-sqlite";
 import { agenda } from "./calendar";
 import { scheduled } from "./habits";
-import { tasks } from "./tasks";
+import { tasks, overdueCount } from "./tasks";
 
 export function schedule(sql: DB, day: string) {
   return agenda(sql, day, day).filter(
@@ -13,7 +13,7 @@ export function checklist(sql: DB, day: string) {
   return {
     rows,
     done: rows.filter((r) => r.done).length,
-    late: tasks(sql, day, { view: "Overdue" }).length,
+    late: overdueCount(sql, day),
   };
 }
 export function routines(sql: DB, day: string) {

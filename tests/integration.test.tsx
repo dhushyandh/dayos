@@ -24,7 +24,13 @@ import {
   snapshotText,
 } from "../src/core/portable";
 import { seal, unseal } from "../src/core/vault";
-import { policy, changePin, verifyPin, shouldLock } from "../src/core/access";
+import {
+  policy,
+  changePin,
+  verifyPin,
+  shouldLock,
+  requiresUnlock,
+} from "../src/core/access";
 import {
   appearance,
   customize,
@@ -508,4 +514,16 @@ test("expense category and payment pages retain the amount and save the selected
       "SELECT amount,method,category FROM ledger WHERE category='books'",
     ),
   ).toMatchObject({ amount: 1250, method: "Cash", category: "books" });
+});
+
+test("cold start and resume honor biometrics independently of a PIN", () => {
+  const empty = policy(sql);
+  expect(requiresUnlock(empty, false)).toBe(false);
+  expect(requiresUnlock(empty, true)).toBe(true);
+  expect(shouldLock({ ...empty, timeout: 0 }, true, 0)).toBe(true);
+  expect(shouldLock({ ...empty, timeout: 1 }, true, 59999)).toBe(false);
+  expect(shouldLock({ ...empty, timeout: 1 }, true, 60000)).toBe(true);
+  changePin(sql, "", "398412");
+  expect(requiresUnlock(policy(sql), false)).toBe(true);
+  expect(verifyPin(sql, "398412")).toBe(true);
 });

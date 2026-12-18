@@ -126,3 +126,17 @@ Automated React Native component cases exercise Agenda, the compact Insights vie
 - Profile thousands of tasks, many habits, attachments and a large restore on lower-memory hardware. Check frame time, startup, memory, data integrity after interruption, and storage exhaustion.
 
 No signed APK installation or device acceptance was performed in this pass.
+
+## Biometric lock · Android build 3
+
+For a disposable standalone hardware test, run **DayOS biometric QA APK** from GitHub Actions or run `bash scripts/biometric-apk.sh` in a clean checkout on a provisioned Android 37 host with Build Tools 37.0.0 and JDK 17. It builds an isolated app named DayOS Biometric QA, with a one-use test certificate and package in.dayos.personal.biometricqa. Each run has a different signer. Use disposable test records only. It cannot update the production installation. Never uninstall the original app or clear its data to address a signing conflict.
+
+For a real update, use the original release certificate and scripts/release-android.sh. Verify the previous signer, package, version code, backup and encrypted restore before attempting the upgrade. The generated manifest, Expo module resolution and ReactActivity inheritance checks are host evidence only.
+
+Physical acceptance is pending. Record phone model, Android version, installed APK hash, enrollment type, exact inline status and whether a system sheet appears. Never collect PINs, sensor data or private records.
+
+1. Start without biometrics enrolled. Check setup and Settings → Privacy. Verify enrollment guidance, the Android settings shortcut and a successful return without automatically enabling the lock.
+2. Enroll a fingerprint. Tap Enable twice rapidly. Expect one prompt, immediate loading and no state change on cancellation. Try non-matching and matching scans. Confirm the saved state after restart.
+3. Force-stop, reopen, cancel unlock and confirm the dashboard stays hidden. Unlock with a matching biometric and separately with the existing DayOS PIN. Test immediate background lock, timed resume, background during verification, Android Back and device lockout.
+4. Cancel Disable, restart and confirm the lock is still enabled. Authenticate to disable. Confirm the PIN still protects the app after restart, and all records and backup access are intact. Verify protected journal and backup flows.
+5. On a second device, check unavailable hardware, face unlock, enrollment removal, restored enrollment, interrupted prompts and previous signed build upgrade. Confirm no PIN bypass, automatic database recreation or sensitive logs.

@@ -12,7 +12,8 @@ import {
   parseMoney,
   accountTypes,
 } from "../core/schema";
-import { reminders, verify } from "../core/device";
+import { BiometricButton } from "../shared/BiometricButton";
+import { reminders } from "../core/device";
 import {
   FormGroup,
   FieldLabel,
@@ -131,17 +132,11 @@ export function Setup({
       warn("Setup could not be saved. Try again.");
     }
   }
-  async function permission(lock: boolean) {
+  async function permission() {
     wait(true);
     warn("");
     try {
-      if (lock) {
-        if (await verify()) setValue("lock", true);
-        else
-          warn(
-            "Set up biometrics in Android settings or continue without a lock.",
-          );
-      } else if (await reminders()) setEnabled(true);
+      if (await reminders()) setEnabled(true);
       else
         warn("Notifications are off. You can enable them in Android settings.");
     } catch {
@@ -255,23 +250,28 @@ export function Setup({
               quiet
               disabled={busy || enabled}
               label={enabled ? "Notifications enabled" : "Allow notifications"}
-              onPress={() => permission(false)}
+              onPress={() => permission()}
             />
             <Type tone="sub">
               Lock DayOS when you leave the app. Losing access to your enrolled
               biometrics could lock you out. Keep an encrypted backup and set a
               fallback PIN in More.
             </Type>
-            <Button
-              quiet
-              disabled={busy}
-              label={
-                p.lock ? "Turn off biometric lock" : "Enable biometric lock"
-              }
-              onPress={() =>
-                p.lock ? setValue("lock", false) : permission(true)
-              }
-            />
+            {p.lock ? (
+              <Button
+                quiet
+                label="Turn off biometric lock"
+                disabled={busy}
+                onPress={() => setValue("lock", false)}
+              />
+            ) : (
+              <BiometricButton
+                purpose="Enable biometric lock"
+                disabled={busy}
+                onBusy={wait}
+                onVerified={() => setValue("lock", true)}
+              />
+            )}
           </>
         )}
         {step === 4 && (

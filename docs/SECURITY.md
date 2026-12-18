@@ -39,3 +39,9 @@ PINs are 6–12 digits. A random ID encrypted with a separate PIN domain and fre
 Use the backup passphrase independently of the PIN. A protected journal requires authentication before creating a backup or replacing the current profile. Recovery credentials unlock the archived journal data. Exported CSV, JSON, Markdown and plain text can be read outside the app. Masking balances is a display preference only. Native security, memory limits and picker lifecycle need physical verification.
 
 The avatar picker requests JPEG or PNG, limits the source to 512 KiB and four megapixels, validates a signature prefix, and attempts removal of the picker copy within the cache directory. No metadata stripping or guaranteed forensic deletion is claimed. The avatar is stored in the encrypted database and excluded from portable archives. Verify provider cancellation, lock transitions and malformed images on Android. The diagnostics share action includes only app name, version, build, platform, OS and schema version. No contact destination is prefilled.
+
+## Android biometric gate
+
+Expo Local Authentication uses Android's system prompt. Android chooses the enrolled modality. The supported-type list supplies the subtitle only because manufacturer feature flags can be incomplete. The existing Android Class 2 or stronger policy is retained. A device credential alone is insufficient. The DayOS PIN remains a separate local route with its existing retry policy. No biometric template is stored by DayOS.
+
+The app keeps one verification in flight. A 45-second deadline, background event or unmount cancels the request. A late result cannot be used to change the setting or unlock the app. Changing an existing biometric setting requires a successful prompt in both directions. The sign-in screen retains an explicit unlock button. Enrollment is opened only on request and never grants access by itself.

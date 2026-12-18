@@ -16,8 +16,11 @@ export function policy(sql: DB) {
 export function setTimeoutMinutes(sql: DB, n: number) {
   sql.runSync("UPDATE device_policy SET timeout=?", n);
 }
+export function requiresUnlock(p: Pick<Policy, "pin_id">, biometric: boolean) {
+  return biometric || !!p.pin_id;
+}
 export function shouldLock(p: Policy, bio: boolean, away: number) {
-  return (!!p.pin_id || bio) && (away < 0 || away >= p.timeout * 60000);
+  return requiresUnlock(p, bio) && (away < 0 || away >= p.timeout * 60000);
 }
 const key = (id: string) => "dayos.pin." + id;
 export function verifyPin(sql: DB, pin: string, now = Date.now()) {

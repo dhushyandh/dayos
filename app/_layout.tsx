@@ -1,5 +1,10 @@
 import { Brand, Mark } from "../src/shared/Brand";
-import { policy, verifyPin, shouldLock } from "../src/core/access";
+import {
+  policy,
+  verifyPin,
+  shouldLock,
+  requiresUnlock,
+} from "../src/core/access";
 import { appearance } from "../src/core/appearance";
 import { DataTools } from "../src/features/DataTools";
 import {
@@ -47,7 +52,7 @@ import {
   update,
 } from "../src/core/database";
 import { profiles } from "../src/core/schema";
-import { verify } from "../src/core/device";
+import { BiometricButton } from "../src/shared/BiometricButton";
 import { Session, useSheet, localDay } from "../src/core/session";
 import { Setup } from "../src/features/Setup";
 import { PageStack } from "../src/features/PageStack";
@@ -299,8 +304,7 @@ export default function Root() {
   });
   const [pin, type] = useState(""),
     [generation, bump] = useState(0),
-    away = useRef<number | null>(null),
-    epoch = useRef(0);
+    away = useRef<number | null>(null);
   const [c, connect] = useState<Connection>(),
     [p, set] = useState<Owner>(),
     [locked, lock] = useState(true),
@@ -313,7 +317,7 @@ export default function Root() {
         if (!active) return;
         const owner = db.db.select().from(profiles).get();
         set(owner);
-        lock(!!owner?.lock || !!policy(db.sql).pin_id);
+        lock(requiresUnlock(policy(db.sql), !!owner?.lock));
         connect(db);
       })
       .catch(() => {
@@ -337,7 +341,7 @@ export default function Root() {
         const settings = policy(c.sql);
         if (settings.timeout && (p.lock || settings.pin_id) && !timer)
           timer = setTimeout(secure, settings.timeout * 60000);
-        epoch.current++;
+
         type("");
       }
       if (away.current !== null) {
@@ -356,20 +360,6 @@ export default function Root() {
       clearTimeout(timer);
     };
   }, [p, c]);
-  async function unlock() {
-    try {
-      const before = epoch.current;
-      if (
-        (await verify()) &&
-        before === epoch.current &&
-        AppState.currentState === "active"
-      )
-        lock(false);
-      else Alert.alert("Authentication required");
-    } catch {
-      Alert.alert("Biometrics unavailable");
-    }
-  }
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <Theme mode={p?.theme ?? "System"}>
@@ -403,7 +393,7 @@ export default function Root() {
                 initial
                 finish={(o) => {
                   set(o);
-                  lock(!!o.lock || !!policy(c.sql).pin_id);
+                  lock(requiresUnlock(policy(c.sql), !!o.lock));
                 }}
               />
             }
@@ -447,7 +437,10 @@ export default function Root() {
               </>
             )}
             {p.lock && (
-              <Button label="Unlock with biometrics" onPress={unlock} />
+              <BiometricButton
+                purpose="Unlock DayOS"
+                onVerified={() => lock(false)}
+              />
             )}
           </Page>
         ) : (
@@ -460,7 +453,7 @@ export default function Root() {
               useSheet.getState().show(null);
               set(o);
               bump((n) => n + 1);
-              lock(!!o.lock || !!policy(c.sql).pin_id);
+              lock(requiresUnlock(policy(c.sql), !!o.lock));
             }}
           />
         )}

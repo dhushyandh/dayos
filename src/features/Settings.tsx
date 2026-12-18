@@ -51,7 +51,7 @@ import {
 } from "../shared/ui";
 import { brand, Brand } from "../shared/Brand";
 import { Pick } from "./finance/TransactionForm";
-import { verify } from "../core/device";
+import { BiometricButton } from "../shared/BiometricButton";
 
 export const groups = [
   "Profile",
@@ -380,18 +380,9 @@ export function Settings({
           label="PIN & auto-lock"
           onPress={() => show("Security")}
         />
-        <Button
-          quiet
-          label={p.lock ? "Disable biometric lock" : "Enable biometric lock"}
-          onPress={async () => {
-            try {
-              if (await verify()) {
-                edit({ ...p, lock: !p.lock });
-                return;
-              }
-            } catch {}
-            Alert.alert("Check biometric enrollment in Android settings.");
-          }}
+        <BiometricButton
+          purpose={p.lock ? "Disable biometric lock" : "Enable biometric lock"}
+          onVerified={() => edit({ ...p, lock: !p.lock })}
         />
         <OptionRow
           icon={Palette}

@@ -7,7 +7,7 @@ assert.match(
   require("../package-lock.json").packages["node_modules/expo"].version,
   /^58\./,
 );
-assert.equal(expo.android.versionCode, 2);
+assert.equal(expo.android.versionCode, 3);
 assert.equal(expo.android.package, "in.dayos.personal");
 assert.equal(require("../package.json").version, expo.version);
 assert.equal(
@@ -38,6 +38,20 @@ if (process.argv.includes("--native")) {
   );
   assert.match(read("gradle.properties"), /^android\.compileSdkVersion=37$/m);
   assert.match(read("gradle.properties"), /^android.targetSdkVersion=36$/m);
+  const manifest = read("app/src/main/AndroidManifest.xml");
+  for (const name of ["USE_BIOMETRIC", "USE_FINGERPRINT"])
+    assert.ok(manifest.includes("android.permission." + name), name);
+  assert.match(
+    read("app/src/main/java/in/dayos/personal/MainActivity.kt"),
+    /class MainActivity\s*:\s*ReactActivity\(/,
+  );
+  assert.match(
+    fs.readFileSync(
+      "node_modules/react-native/ReactAndroid/src/main/java/com/facebook/react/ReactActivity.java",
+      "utf8",
+    ),
+    /ReactActivity extends AppCompatActivity/,
+  );
   const gradle = read("app/build.gradle");
   assert.equal(unsignedRelease(gradle), gradle);
   assert.equal(

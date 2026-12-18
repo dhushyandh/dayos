@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 fail() { echo "$1" >&2; exit 2; }
 sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
-[[ -n "$sdk" && -f "$sdk/platforms/android-37/android.jar" ]] || fail "Missing Android SDK platform 37. Set ANDROID_HOME to a provisioned SDK."
+[[ -n "$sdk" && ( -f "$sdk/platforms/android-37/android.jar" || -f "$sdk/platforms/android-37.0/android.jar" ) ]] || fail "Missing Android SDK platform 37. Set ANDROID_HOME to a provisioned SDK."
 tools="$sdk/build-tools/${DAYOS_BUILD_TOOLS:-37.0.0}"
 for tool in zipalign apksigner aapt; do
   [[ -x "$tools/$tool" ]] || fail "Missing $tools/$tool"
@@ -35,7 +35,10 @@ if grep -Eiq 'CN[ ]*=[ ]*Android Debug|Signer #2 certificate' <<<"$report"; then
 python3 scripts/check-apk.py "$apk"
 info=$("$tools/aapt" dump badging "$apk")
 grep -Fqx "targetSdkVersion:'36'" <<<"$info" || fail "Unexpected target SDK."
-grep -Fq "package: name='in.dayos.personal' versionCode='2' versionName='1.0.0'" <<<"$info" || fail "Unexpected package or version."
+grep -Fq "package: name='in.dayos.personal' versionCode='3' versionName='1.0.0'" <<<"$info" || fail "Unexpected package or version."
+for permission in USE_BIOMETRIC USE_FINGERPRINT; do
+  grep -Fq "android.permission.$permission" <<<"$info" || fail "Missing $permission in signed APK"
+done
 if grep -q 'application-debuggable' <<<"$info"; then fail "Debuggable package."; fi
 out=release-artifacts/DayOS-1.0.0.apk
 mv "$apk" "$out"

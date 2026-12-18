@@ -1,3 +1,12 @@
+# DayOS · Android biometric lock · December 18, 2026
+
+On main, Settings → Privacy, onboarding and the lock screen now show the authentication outcome. Enable and disable require successful verification in Settings. Android enrollment guidance, one prompt at a time, timeout and background cancellation protect against silent failures and stale results. PIN policy and encrypted storage formats are unchanged. The original phone's failure has not been reproduced here.
+
+- Passed TypeScript, lint, 169 Jest tests across 14 suites, release checks, SQLite and alignment fixtures, Android Hermes export and clean native prebuild checks. Expo autolinking resolved LocalAuthenticationModule. The generated ReactActivity inherits FragmentActivity through AppCompatActivity and the manifest includes both biometric permissions.
+- Automated biometric tests use simulated native responses. Physical acceptance remains open for enrollment, enable, cancellation, disable, background lock, cold-start unlock, PIN fallback and a same-signer upgrade. Follow docs/TESTING.md before release.
+
+[GitHub Actions run 50269428872](https://github.com/dhushyandh/dayos/actions/runs/50269428872) built [DayOS-Biometric-QA](https://github.com/dhushyandh/dayos/actions/runs/50269428872/artifacts/17215996480) at d05ce2a for ARM phones after provisioning the required NDK and CMake. Artifact expires December 25. Package in.dayos.personal.biometricqa, version code 3, disposable QA signer. Signature, permissions, ZIP alignment and 30 native library alignment checks passed. Keep the original installation intact. APK SHA-256 after extraction is `3faa8e0e2e19516cb4daf7ce6d4976b4d5481f7b04555ea09053bd6f1b0f68ce`.
+
 # DayOS · Day 4 productivity review · December 18, 2026
 
 Branch `feat/productivity-release` uses Expo 58.1.4, React Native 0.88.2 and React 19.3.0. The December 24 target remains gated on signed physical Android acceptance. Leave main unchanged pending review.

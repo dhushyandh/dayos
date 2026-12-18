@@ -1,0 +1,17 @@
+appId: in.dayos.personal
+---
+# Run on a new disposable install with Metro connected.
+- assertVisible: ".*Set up DayOS.*"
+- tapOn: ".*Set up DayOS.*"
+- tapOn: "What should we call you?"
+- inputText: "Asha"
+- hideKeyboard
+- tapOn: "Continue.*"
+- tapOn: "Continue.*"
+- tapOn: "Continue.*"
+- scrollUntilVisible:
+    element: "Skip for now"
+- tapOn: "Skip for now"
+- assertVisible: ".*Asha.*"
+- tapOn: "Notes"
+- assertVisible: "Your notebook"

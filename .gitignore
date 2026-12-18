@@ -1,0 +1,15 @@
+node_modules/
+.expo/
+android/
+ios/
+dist/
+coverage/
+*.jks
+*.keystore
+.env*
+release-artifacts/
+*.apk
+*.idsig
+*.p12
+*.pfx
+credentials.json

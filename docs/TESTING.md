@@ -1,0 +1,111 @@
+# Verification
+
+Run commands from the project root. See PROGRESS.md for observed results.
+
+| Command | Coverage |
+| --- | --- |
+| npm ci --dry-run | Lockfile consistency |
+| npx expo install --check | Expo package compatibility |
+| npm run typecheck | Strict TypeScript |
+| npm run lint | Expo ESLint rules |
+| npm test | Money boundaries, invalid formats, profile validation, setup, optional skips and theme/module selection with mocked native services |
+| python tests/storage.py | Host SQLite version 1 DDL, WAL, rollback, FK, FTS triggers, persistence and integrity |
+| python tests/cipher.py | Optional host test with sqlcipher3-binary 0.6.0 installed. Wrong-key errors in the log are expected. |
+| npx expo prebuild -p android --no-install | Generate native project. Check expo.sqlite.useSQLCipher and expo.sqlite.enableFTS in android/gradle.properties. |
+| npx expo export -p android | Hermes JS and asset bundling |
+
+The screenshots in previews use React Native Web with substituted device APIs, safe area and sunrise icon. They test layout and cropping at 320×640 and 390×844. They cannot establish Android rendering or security.
+
+## Required device tests
+
+1. Install a development client on a disposable Android device and connect Metro. Run maestro test tests/onboarding.yaml on a fresh install. Repeat with notification denial, enrollment cancellation, a signed opening amount and system dark mode.
+2. Check all tabs, hardware back, keyboard, large text, TalkBack, small screens and insets. Create a task and note, toggle the task and restart. Check local midnight rollover.
+3. Verify saved preferences and profile survive process death. Check lock after backgrounding, cold launch, denied unlock, enrollment changes, modal privacy and recent-app snapshots.
+4. Inspect a test database offline. Confirm ordinary SQLite and wrong keys cannot read it. Simulate key loss and failed migration without touching real data. Confirm no reset.
+5. Install a bundled internal build and repeat startup, task capture and navigation in airplane mode. Later test scheduled notification delivery, backup recovery and release installation separately.
+
+## Day 2 regression checks
+
+Use Node 22.14 or newer with node:sqlite available. npm test includes tests/finance.test.ts, which executes the app migration SQL and repository functions through a synchronous SQLite adapter. It covers upgrade preservation, transfer creation, editing, reversal, invalid destinations, foreign-key failure, archive and restore, rename, categories, refunds, signed corrections, history search and date filters, budget replacement, duplicates, exact large totals and invalid input. The SQLCipher script now upgrades an encrypted version 1 file with an existing account, writes an expense and checks its posting on reopen.
+
+A local web rendering harness exercised the finance components with synthetic fixtures in temporary in-memory SQLite, substituted device APIs and two viewports. This harness is outside the application. To repeat the core workflow on Android with disposable data, follow these steps.
+
+1. Start with a bank account holding INR 10,000 and cash holding INR 550. Add INR 12,000 income and two expenses of INR 550 and INR 180. Check INR 21,820 active balance.
+2. Add INR 16.55 to Food. Duplicate the INR 180 expense from History. Confirm monthly spending becomes INR 926.55.
+3. Transfer INR 100 from bank to cash. Check cash reaches INR 650, total remains INR 21,623.45 and spending remains INR 926.55.
+4. Search account history, edit and delete a transfer, check both accounts and relaunch offline. Verify both cancel and confirm paths.
+5. Set a monthly overall limit of INR 500. Confirm INR 426.55 over budget. Add a category-specific limit, post a refund to that category and check both limits.
+6. Install over a version 1 test database. Verify onboarding does not repeat, then inspect profile, account identifiers, original notes, FTS search, task state and opening balances.
+
+## Day 3 regression checks
+
+tests/planning.test.ts runs the actual SQL and planning functions against temporary Node SQLite databases. It verifies preservation of a pre-existing v2 budget, goal allocation limits, withdrawal and estimates, month-end anchoring, duplicate prevention, transactional rollback, archived and paused accounts, partial and full debt settlement, undo, overlapping budget dates, rollover, daily analytics and alert claims. The Expo notification adapter is mocked for scheduling, cancellation and retry tests. tests/cipher.py runs versions 1–3 on an encrypted host database and verifies old account and ledger data after reopening.
+
+The temporary web harness used synthetic records at 390×844 in light mode and 320×640 in dark mode. It covered goal creation, contribution, subscription costs, debt setup, a seven-day budget, upcoming payments and the prior finance regression workflow. Native confirmations and OS services were outside that harness.
+
+### Before Android acceptance
+
+1. Upgrade a populated v2 test database, reopen offline and compare profile, opening balances, transfers, category budgets, notes and FTS.
+2. Set a goal, contribute, withdraw, then spend from its linked account and check the allocation warning. Verify that allocations never move the account balance.
+3. Test reminder denial and grant, schedule a due date, pause or settle the plan, and inspect removal of only its notifications. Test local 09:00 delivery while locked, in the foreground, after reboot and after a time-zone change.
+4. Reopen after missed cycles. Verify one posting per due date. Undo the last payment, inspect its paused state, then test borrowing and lending in both directions.
+5. Cross each enabled budget threshold repeatedly, including after refunds and relaunch. Check notification privacy and duplicate suppression. Verify rollover preserves an existing next-month limit.
+
+## Day 4
+
+Run tests/tasks.test.ts through npm test. Check recurrence boundaries, atomic bulk operations, stale undo, task links, completion, progress and reminder jobs. Run tests/cipher.py with host SQLCipher to verify encrypted migration, task identity and note search.
+
+The isolated React Native Web review used 390×844 light and 320×640 dark, synthetic fixtures, in-memory SQL and native substitutes. Create a freelance project, add a high-priority weekly task with labels and a step, check the step, complete, verify 1 of 2, undo and verify 0 of 1. Complete a separate task and verify history and checklist search. Screenshots in docs/previews/task*.png show projects, Today and history.
+
+On Android, install over a disposable version 3 database. Verify offline relaunch, swipe, bulk selection, undo, keyboard, accessibility, picker cache cleanup and encrypted file previews. Test permission denial, date edits, completion, reboot and time zone changes with both finance and task notifications enabled.
+
+## Day 5
+
+Run tests/calendar.test.ts under TZ=America/New_York and the full suite under TZ=Asia/Kolkata. Cover overnight blocks, touching boundaries, month-end anchors, all-day spans, daylight-saving weekends, task and payment projections, stale writes, quiet hours, permission denial, rescheduling, action routing, duplicate prevention and snooze invalidation. The SQLite host tests use notification doubles. tests/cipher.py upgrades a v4 project with an existing task and completed subtask through v5 and checks the records after reopening.
+
+The temporary React Native Web harness created a recurring meeting with location and reminder, checked the month and week, edited it in Day, searched Agenda and reopened saved alert preferences. docs/previews/cal*.png uses synthetic records. Native permission dialogs and scheduling are outside this harness.
+
+On Android, use disposable data. Grant and revoke permission, inspect all three channels, time a reminder with the device offline, edit and delete its source, test snooze and dismiss, and verify lock-screen privacy. Try default taps, Mark complete and Mark paid with the app running, locked and cold. Verify no double posting. Check quiet-hour deferral, timezone changes, reboot, restrictive battery settings and recovery after reopening. Test restore reconciliation when restore ships.
+
+## Day 6
+
+Run npm test -- tests/knowledge.test.tsx. The suite uses host SQLite and React Native component tests with mocked native services. It covers upgrade and retained links, trash and restoration, tag normalization, stale writes, metadata and FTS results, task undo safety, private search, journal periods, Markdown, live checklist persistence and editor navigation. tests/cipher.py now verifies a linked v5 note and a new journal entry after encrypted reopen.
+
+On Android, upgrade a disposable v5 database with linked notes. Type rapidly, change tabs, lock, terminate and relaunch after the saved indicator. Exercise low-storage failures. Check native keyboard, enlarged text, TalkBack, dark mode and narrow widths. Verify file selection, cancellation, cache cleanup, text and image previews and both exports. Reopen a trashed then restored note from Tasks and Projects. Verify biometric rejection and re-entry from the journal, quick add and app background. Confirm protected results and history remain absent on Today.
+
+## Day 7
+
+Run npm test -- tests/productivity.test.tsx with TZ=Asia/Kolkata and TZ=America/New_York. Check scheduled streaks, changed targets, queue cancellation, expiry, paused intervals, local midnight, daylight saving, analytics and sheet interactions. Native services are mocked. tests/cipher.py checks encrypted reopen through version 7.
+
+Upgrade a disposable v6 Android database. Verify partial counts, undo, pause, resume, archive and historical targets. Try a reminder across quiet hours and a countdown with permission denied. Lock, background, terminate and relaunch during running and paused timers. Verify one completion, alert timing, deep links and history. Check dark theme, TalkBack, large type and small screens. Compare Insights with a timed session spanning midnight.
+
+## Day 8
+
+Run npm test -- tests/work.test.tsx in Asia/Kolkata and America/New_York. Verify existing links, rollback, unique postings, cents, refunds, overpayments, future dates, application history, scheduling, study progress, attachments and navigation. tests/cipher.py now upgrades an encrypted database through v8 and reopens the client and linked project.
+
+On Android upgrade a disposable v7 database. Save a client and extend an existing project. Log a partial payment, attach an existing cost, change it in Finance and compare balances and profit. Try offline interview and payment alerts, rescheduling, cancellation and cold taps. Check a preparation task, study block and focus session. Verify PDF export, cache cleanup, picker cancellation, denied permissions and lock recovery. Check keyboard reachability, light and dark mode, TalkBack and large text.
+
+## Day 9
+
+Run npm test -- tests/integration.test.tsx and rerun with TZ=America/New_York. The suite uses host SQLite, the libsodium sumo JavaScript wrapper and mocked SecureStore. It covers new and existing profile restore, encrypted round trips, schema rejection, Unicode, attachment equality, FTS, PIN throttling, lock retention, invalid metadata, foreign keys, stale safety copies, simulated disk failure, CSV escaping, JSON omissions, widget order and quick contributions.
+
+Device release gates include upgrading a disposable v8 store, checking libsodium native loading, exporting to a real document provider, importing after reinstall with a different device key, reopening with verified counts, testing a corrupt archive, low storage and process termination, and checking notifications after restore. Test immediate and delayed locks, wrong PIN throttling, biometric cancellation and enrollment changes. Verify lock and screen capture on modal windows, balance masking in account search, TalkBack, large fonts, both palettes, all accents, reduced motion, calendar start day and narrow displays. Measure restore time and peak memory up to the 8 MiB limit.
+
+## Day 10 release qualification
+
+Run the checks above, then run the full Jest suite under TZ=Asia/Kolkata and TZ=America/New_York. Run `DAYOS_BENCH=1 npm test -- tests/knowledge.test.tsx` to compare 15 host SQLite reads per query on 5,000 synthetic notes. The integration suite restores to a fresh file, closes it and verifies linked records and pending reminders after reopening. Only device tests can establish cold-start time and reminder delivery.
+
+1. Run `bash -n scripts/release-android.sh` and `node tests/release.cjs`. After Android prebuild run `node tests/release.cjs --native`. Confirm the native libraries were extracted by react-native-libsodium during installation.
+2. Use a provisioned Linux build host with Bash 4+, JDK 17, ANDROID_HOME, platform 36, Build Tools 36.0.0 (override via DAYOS_BUILD_TOOLS), Gradle dependencies and the required NDK. No license acceptance is scripted. Supply DAYOS_KEYSTORE outside the checkout and DAYOS_KEY_ALIAS. Inject DAYOS_STORE_PASS and DAYOS_KEY_PASS privately. Set DAYOS_CERT_SHA256 from an independently trusted release certificate fingerprint. Never commit keys, secrets or signing logs.
+3. Run `npm run release:android` in a fresh checkout. It prebuilds, checks flags, assembles unsigned, aligns, signs and verifies the artifact. Require a successful exit, matching signer, package, version and a non-debuggable build. Record the printed size in bytes and SHA-256 of release-artifacts/DayOS-1.0.0.apk for this commit. Never distribute an old output after a failed run.
+4. Use a disposable physical Android device. Record device model, OS, commit and APK hash. Install with `adb install release-artifacts/DayOS-1.0.0.apk`. Repeat separately with `adb install -r` over an older disposable build signed with the same key. Stop on signature mismatch. Never uninstall to bypass a mismatch on a device containing user data.
+5. Start without Metro in airplane mode. Run tests/onboarding.yaml on a fresh launch, then capture a note and task, complete the task, post income and a transfer, verify totals and restart. Check scheduled alerts after reboot and denial, backup and restore, lock behavior and the Day 9 gates. Record five cold launches with `adb shell am start -W -S -n in.dayos.personal/.MainActivity` and time until Today is usable. Record failures and retest fixes before tagging.
+
+## Production audit follow-up
+
+1. Run both time zones, host storage and SQLCipher checks above. Confirm migration 9 → 10 and import of a schema 9 archive into a version 10 database. Confirm additional local profile fields are omitted. The archive limit remains 8 MiB.
+2. Run python3 tests/alignment.py and node tests/release.cjs --native after prebuild. The release host also needs Python 3 and GNU readelf. Fixture parsing alone does not check the ABI of an actual APK.
+3. Exercise all seven More groups. Save, replace and remove a photo. Try oversized and malformed input, lock interruptions, long names and invalid email. Verify restart defaults, disabled account fallback, profile isolation on restore and external backup recovery.
+4. Change a funded target, reject a target below the allocation, reject moving contribution history, cancel deletion and then confirm deletion on disposable records. Compare ledger balances before and after. Test rapid taps.
+5. Verify permission status, master mute, each category, generic body, test action, quiet hours, rescheduling, read toggling and history deletion. Inspect actual pending jobs and verify reboot and force-stop behavior. History alone cannot demonstrate delivery.
+6. Complete the original cross-module device checklist. Record hardware, OS, font size, screen density, binary hash and measured cold start, memory, restore time and APK size. Test a 16 KB device, TalkBack, edge-to-edge, system back and dark splash. Replace browser evidence with release screenshots before store submission.

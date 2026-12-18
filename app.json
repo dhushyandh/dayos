@@ -1,0 +1,72 @@
+{
+  "expo": {
+    "name": "DayOS",
+    "slug": "dayos",
+    "icon": "./assets/brand/launcher.png",
+    "version": "1.0.0",
+    "scheme": "dayos",
+    "userInterfaceStyle": "automatic",
+    "platforms": [
+      "android"
+    ],
+    "jsEngine": "hermes",
+    "newArchEnabled": true,
+    "android": {
+      "package": "in.dayos.personal",
+      "allowBackup": false,
+      "versionCode": 2,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#F6F0E4",
+        "foregroundImage": "./assets/brand/light.png",
+        "monochromeImage": "./assets/brand/mono.png"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "./plugins/release.cjs",
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true,
+          "enableFTS": true
+        }
+      ],
+      "expo-secure-store",
+      "react-native-libsodium",
+      "expo-local-authentication",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/brand/notification.png",
+          "color": "#93482F"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F6F0E4",
+          "image": "./assets/brand/light.png",
+          "imageWidth": 186,
+          "dark": {
+            "image": "./assets/brand/dark.png",
+            "backgroundColor": "#211C19"
+          }
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "targetSdkVersion": 36,
+            "compileSdkVersion": 36
+          }
+        }
+      ]
+    ]
+  }
+}

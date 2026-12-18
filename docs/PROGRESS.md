@@ -1,0 +1,70 @@
+# DayOS · Translucent child pages · December 17, 2026
+
+Branch feat/frosted-pages from 2bf28f6. A child page softens the immediate parent and keeps controls sharp. Deeper pages retain state with display disabled. Security, privacy, backup, storage, journal and profile flows retain opaque backgrounds. Android versions before API 31 use solid colors.
+
+Verified 140 tests in 13 suites, TypeScript, ESLint and Android Hermes export. Browser checks covered light and dark child pages, inactive controls, accessibility tree and returning from Goal details through Savings to Today. Device rendering, performance and TalkBack remain unverified.
+
+# DayOS · Date entry and dropdowns · December 17, 2026
+
+Branch feat/date-controls from e802920. Date fields display DD-MM-YYYY, insert separators after day and month, and provide calendar selection, Today and Clear. Full dates continue to use ISO in application data. Replaced long account, project, repeat and category choice rows with dropdowns. Lists over seven options include search.
+
+Verified 139 tests in 12 suites, TypeScript, lint and the Android Hermes export. The mobile browser rendered 24-, 24-12- and 24-12-2026 during sequential typing. Verified date and category selection, plus the seven-column calendar at 320 px. Android keyboard and screen-reader acceptance remain pending.
+
+# DayOS · Mobile controls and form layouts · December 17, 2026
+
+Branch feat/editor-design from 84913db. Updated shared buttons, fields, option rows and choice groups. Regrouped task, event, account, profile, appearance and general settings forms. Expense and transfer editors use dedicated account, category and payment steps. Goal cards separate progress from the next action. No data migrations or dependency changes.
+
+Browser checks covered 320, 390 and 392 px widths. The 320 px priority grid now uses two equal columns. In dark mode a sample amount survived category and payment changes. A new SQLite-backed test checks the saved category, payment method and integer amount. Verified 135 tests in 11 suites, TypeScript, lint and Android Hermes export. Physical Android keyboard, enlarged fonts, TalkBack and signing checks remain open for December 24.
+
+# DayOS · Full-screen workflows · December 17, 2026
+
+Branch feat/page-navigation from 7ac38c8. Replaced the shared modal with full-screen pages and persistent Back controls. Quick add groups actions by purpose. Finance tools, goal and plan management, task and project details, habits, profile editing and notebook search open pages. Task, event and transaction options share the original editor draft. Brief filters stay inline. Destructive choices, authentication, conflicts and failures still receive explicit attention. No migrations or dependency changes.
+
+Verified 134 tests across 11 suites, TypeScript, ESLint, SQLite, host SQLCipher and Android Hermes export. Browser preview checks used sample records at 320, 390 and 392 pixels. A task retained its title after returning from options, then saved to Today. The December 24 target remains subject to the signed build and device checks in PRODUCTION_AUDIT.md.
+
+# DayOS · Notes and More · December 16, 2026
+
+Branch feat/notebook-more from 8f7d9e5. Notes now has a notebook, journal and dedicated archive. The header magnifier opens universal search. Use the notebook search field for local results and the sliders for folders, favourites and trash. The card icon toggles pinning. Checklist and pin edits read the full record and check the revision before writing to protect longer notes. Archive and trash restore remain separate. More uses the local profile, illustrated header, routine shortcuts and grouped settings and support links. No database or archive migrations.
+
+Verified 129 tests in ten suites, TypeScript, lint, host SQLite and SQLCipher checks and Android Hermes export. Browser QA covered Notes and More at 390 and 392 pixels and compact controls at 320 pixels, including checklist changes, pin filtering, archive recovery, profile and appearance navigation. Preview records are disposable. Android hardware acceptance and release signing remain open for December 24.
+
+# DayOS · Responsive mobile UI · December 16, 2026
+
+Branch feat/mobile-workspaces from ca9104e. Today uses one column below 680 logical pixels and at larger text scales. A shared balance panel uses current account totals and the selected month's report. The four main actions stay near the top. Quick add is beside the tabs so it cannot cover edit buttons or priorities. Goal creation is in Quick add.
+
+Finance opens with category spending, recent entries and savings. The month control changes the report period. Net refunds stay in the cash flow totals and only positive categories occupy the chart. The receipt button displays a selected image during manual expense entry. No OCR, attachment storage or schema changes. Planner opens on a selectable week with timed events, dated tasks and upcoming alerts. The full calendar, task filters and projects remain available.
+
+Verified strict TypeScript, lint, 127 tests across ten suites, host SQLite and SQLCipher checks and Android Hermes export. Browser preview with sample data checked at 320, 390 and 430 pixels, including day selection, month changes, task completion, quick add and dark Finance. Native safe areas, system text scaling, receipt selection and hardware testing remain open. Android SDK acceptance and signing are still outstanding for the December 24 target.
+
+# DayOS · Today dashboard · December 15, 2026
+
+Branch feat/today-dashboard from e8e39c7. The default Planner + Finance dashboard now has an illustrated greeting, active account total, monthly income and net expenses, six shortcuts, a schedule, task checklist, savings, habits, focus timer and upcoming alerts. The eye toggles the stored balance preference. Use a heading to open its detail panel. Saved widget selections and ordering take precedence. The dashboard stacks below 350 logical pixels or with larger system text. The demo uses disposable examples. No changes to database schema, backups or profile records.
+
+Verified 124 Jest tests in nine suites, strict TypeScript, lint, storage and host SQLCipher checks and Android Hermes export. Browser checks covered mobile and wide layouts, masking, updating habits and tasks, starting and pausing focus, and opening goal creation. Check native typography, screen reader navigation, edge insets and reminders on hardware. Android SDK licensing, device acceptance and release signing remain open for December 24.
+
+# DayOS · Brand update · December 15, 2026
+
+Branch feat/dayos-brand from 8076140. Daybreak now identifies the launcher, adaptive mask, splash, notification, onboarding and store graphic. Appearance includes six in-app logo choices with automatic light and dark variants. The optional logo field in installation-local preferences defaults to Daybreak for older profiles. No change to application ID, database schema or portable backup format.
+
+Strict TypeScript, lint, 122 tests across nine suites, host SQLCipher, Android prebuild configuration and Android Hermes export passed. Browser checks covered each selection, light and dark rendering and reopening the picker. Android resource generation and host tests are separate from physical verification. Confirm launcher masks, splash tint and notification visibility on hardware. The Android SDK, signing and physical acceptance gates below remain open.
+
+# DayOS · Production readiness follow-up
+
+December 15, 2026. Branch feat/production-readiness from aa651b1. The roadmap target remains December 24 with a December 23 implementation cutoff. No remote, release tag, merge, Play submission or signed binary.
+
+## Implemented
+
+- Wrote docs/PRODUCTION_AUDIT.md before implementation. See its P0–P3 inventory for unfinished workflows.
+- Added Android branding, profile management, activity summaries, settings groups, reminders and history controls, savings goal editing and deletion, private diagnostics, help, app recovery UI, Android confirmations and direct library notices.
+- Added local database migration 10. Preserved in.dayos.personal, dayos.db, the schema 9 portable table set and 8 MiB archive boundary. Added attachment preflight, bounded queries and filtered JSON capture.
+- Configured API 36, added adaptive icon, splash, notification and release checks, and prepared draft store materials and browser QA evidence under docs/store.
+
+## Evidence
+
+- TypeScript and ESLint passed. 121 tests in nine suites passed in both Asia/Kolkata and America/New_York, including seven new regression cases. Host storage and SQLCipher 4.12 migration through version 10, wrong-key rejection and reopen passed.
+- Expo Android prebuild, generated configuration checks, Bash syntax, alignment parser fixtures and Android Hermes export passed. Bundle size was 7.46 MB. No APK size or native speed result is available.
+- Browser smoke checks covered all tabs and settings groups, profile persistence across reopening and a funded savings goal edit. The preview harness uses disposable records and substitute device APIs outside Android source. No full per-button, TalkBack, native notification, lock, file-provider or device acceptance claim.
+
+## Decision
+
+Release blocked and deadline at risk. The release command stopped at missing platform 36. No license was accepted. Production signing credentials and a physical device were unavailable. Complete the hardware matrix in TESTING.md, close open P0/P1 findings, supply publisher identity and contact, review legal and store copy, and verify the exact signed binary before distribution. No mock records were added to Android.

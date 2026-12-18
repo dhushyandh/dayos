@@ -1,0 +1,33 @@
+name: DayOS checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: node tests/release.cjs && bash -n scripts/release-android.sh
+      - run: npm test
+      - run: python3 tests/storage.py
+      - run: python3 tests/alignment.py
+      - run: npx expo export --platform android
+      - if: github.event_name == 'workflow_dispatch'
+        run: |
+          npx expo prebuild --platform android --no-install
+          node tests/release.cjs --native
+          cd android
+          ./gradlew :app:assembleDebug -Pandroid.builder.sdkDownload=false
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dayos-development
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

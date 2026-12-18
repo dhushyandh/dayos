@@ -1,0 +1,508 @@
+import { TransactionForm } from "../src/features/finance/TransactionForm";
+import { reminders, checklist, schedule } from "../src/core/dashboard";
+import {
+  local,
+  saveLocal,
+  savePersonal,
+  usage,
+  summary,
+  avatar,
+} from "../src/core/local";
+import { appointment, profit } from "../src/core/work";
+import { balances, saveTransaction } from "../src/core/ledger";
+import { saveEvent } from "../src/core/calendar";
+import { calendarJobs } from "../src/core/notices";
+import { complete } from "../src/core/tasks";
+import type { SQLiteDatabase as DB } from "expo-sqlite";
+import sodium from "react-native-libsodium";
+import { migrations } from "../src/core/migrations";
+import {
+  backup,
+  stage,
+  csv,
+  jsonExport,
+  snapshotText,
+} from "../src/core/portable";
+import { seal, unseal } from "../src/core/vault";
+import { policy, changePin, verifyPin, shouldLock } from "../src/core/access";
+import {
+  appearance,
+  customize,
+  clockText,
+  weekStart,
+  visible,
+  backupDue,
+} from "../src/core/appearance";
+import { useSheet, Session } from "../src/core/session";
+import { Personalize, Savings } from "../src/features/Personalize";
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import { search } from "../src/core/search";
+import { goals } from "../src/core/planning";
+jest.mock("expo-document-picker", () => ({}));
+jest.mock("expo-notifications", () => ({}));
+jest.mock("../src/core/device", () => ({
+  verify: jest.fn(),
+  reminders: jest.fn(),
+}));
+jest.mock("react-native-libsodium", () =>
+  jest.requireActual("libsodium-wrappers-sumo"),
+);
+jest.mock("expo-crypto", () => ({
+  randomUUID: () => process.getBuiltinModule("node:crypto").randomUUID(),
+}));
+jest.mock("expo-secure-store", () => {
+  const map = new Map();
+  return {
+    getItem: (k: string) => map.get(k),
+    setItem: (k: string, v: string) => map.set(k, v),
+    deleteItemAsync: async (k: string) => map.delete(k),
+  };
+});
+jest.mock("expo-haptics", () => ({ selectionAsync: async () => {} }));
+const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+function connection(path = ":memory:") {
+  const db = new DatabaseSync(path);
+  return {
+    execSync: (q: string) => db.exec(q),
+    closeSync: () => db.close(),
+    runSync: (q: string, ...p: (string | number | null)[]) =>
+      db.prepare(q).run(...p),
+    getAllSync: (q: string, ...p: string[]) => db.prepare(q).all(...p),
+    getFirstSync: (q: string, ...p: string[]) => db.prepare(q).get(...p),
+    withTransactionSync: (fn: () => void) => {
+      db.exec("BEGIN");
+      try {
+        fn();
+        db.exec("COMMIT");
+      } catch (e) {
+        db.exec("ROLLBACK");
+        throw e;
+      }
+    },
+  } as unknown as DB;
+}
+let sql: DB, tmp: DB, file: string;
+const pass = "correct archive passphrase";
+beforeAll(async () => {
+  await sodium.ready;
+});
+beforeEach(() => {
+  sql = connection();
+  tmp = connection();
+  sql.execSync("PRAGMA foreign_keys=ON;" + migrations.join("\n"));
+  sql.execSync(`INSERT INTO profile VALUES('p',1,1,'Owner','INR','Light','["Planner"]',1);
+INSERT INTO entries VALUES('n',1,2,'p','Note','Café sketches','2026-12-15',0);
+INSERT INTO entries VALUES('t',1,2,'p','Task','Call studio','2026-12-15',0);
+INSERT INTO projects VALUES('pr','Studio','','Freelance','','Normal','Clay','Folder','Active',1,2);
+INSERT INTO task_notes VALUES('t','n');
+INSERT INTO project_notes VALUES('pr','n');
+INSERT INTO accounts VALUES('a',0,0,'p','Studio bank','Bank','INR',5000,0);
+INSERT INTO ledger VALUES('l',0,0,'Expense',350,'a',NULL,NULL,'Cash','2026-12-15','12:00','=DANGER,"x"','');
+INSERT INTO clients VALUES('client','private-client','','','','','Active',1);
+INSERT INTO freelance_projects VALUES('pr','client',3500,'2026-12-15','');
+INSERT INTO project_ledger VALUES('pr','l');
+INSERT INTO journal_entries VALUES('j','2026-12-15','Good','','','','private-reflection',3,3);
+INSERT INTO note_files VALUES('f','n','note.txt','text/plain','attachment text',1);
+INSERT INTO work_files VALUES('w','pr','contract.pdf','application/pdf','JVBERg==',1);
+INSERT INTO goals VALUES('g','Laptop','a',2000,'2099-01-01','Normal','','Book','Clay',0,'2026-01-01',1,1);
+UPDATE appearance SET accent='Sky';`);
+  useSheet.getState().show(null);
+});
+afterEach(() => {
+  sql.closeSync();
+  tmp.closeSync();
+});
+test("encrypted snapshot round trips Unicode, attachments, search, history and links with local lock preserved", () => {
+  file = backup(sql, pass);
+  expect(file).not.toContain("private-client");
+  expect(unseal(file, pass)).not.toContain("device_policy");
+  const checked = stage(file, pass, tmp);
+  const before = snapshotText(sql);
+  sql.execSync(
+    "UPDATE entries SET body='edited' WHERE id='n';UPDATE appearance SET accent='Clay'",
+  );
+  expect(() => checked.apply(sql)).toThrow();
+  expect(() => checked.apply(sql, { file, pass })).toThrow();
+  checked.apply(sql, { file: backup(sql, pass), pass });
+  expect(snapshotText(sql)).toBe(before);
+  expect(sql.getFirstSync("SELECT lock FROM profile")).toEqual({ lock: 1 });
+  expect(search(sql, "sketch", "Note")[0]?.id).toBe("n");
+  expect(appearance(sql).accent).toBe("Sky");
+  expect(sql.getFirstSync("SELECT count(*) n FROM work_history")).toEqual({
+    n: 1,
+  });
+});
+test("new device import excludes app credentials and rebuilds FTS", () => {
+  const verified = stage(backup(sql, pass), pass, tmp);
+  const dest = connection();
+  try {
+    dest.execSync("PRAGMA foreign_keys=ON;" + migrations.join("\n"));
+    verified.apply(dest);
+    expect(dest.getFirstSync("SELECT lock FROM profile")).toEqual({ lock: 0 });
+    expect(
+      dest.getFirstSync(
+        "SELECT rowid FROM entry_search WHERE entry_search MATCH 'studio'",
+      ),
+    ).toBeTruthy();
+    expect(policy(dest).pin_id).toBe("");
+  } finally {
+    dest.closeSync();
+  }
+});
+test("authentication rejects changed, truncated, incompatible and wrong-password archives", () => {
+  const token = seal("secret", pass);
+  expect(seal("secret", pass)).not.toEqual(token);
+  expect(() => unseal(token, pass + "x")).toThrow();
+  expect(() => unseal(token.slice(0, -5), pass)).toThrow();
+  expect(() => unseal(token.replace("DayOS.1", "DayOS.2"), pass)).toThrow();
+  expect(() => unseal(token.slice(0, -8) + "ABCDEFGH", pass)).toThrow();
+  expect(() => seal("x", "short")).toThrow();
+});
+test("interrupted insert rolls back deletes and trigger changes", () => {
+  const safe = backup(sql, pass),
+    checked = stage(safe, pass, tmp),
+    text = snapshotText(sql),
+    run = sql.runSync;
+  sql.runSync = ((q, ...args) => {
+    if (q.includes("INSERT INTO note_files")) throw Error("disk full");
+    return run(q, ...(args as (string | number | null)[]));
+  }) as DB["runSync"];
+  expect(() => checked.apply(sql, { file: safe, pass })).toThrow("disk full");
+  expect(snapshotText(sql)).toBe(text);
+  sql.execSync("UPDATE entries SET body='replacement' WHERE id='n'");
+  expect(
+    sql.getFirstSync(
+      "SELECT rowid FROM entry_search WHERE entry_search MATCH 'replacement'",
+    ),
+  ).toBeTruthy();
+});
+test("malformed authenticated preferences cannot replace data", () => {
+  const text = snapshotText(sql),
+    d = JSON.parse(text);
+  d.records.appearance[0].widgets = '["Unknown"]';
+  expect(() => stage(seal(JSON.stringify(d), pass), pass, tmp)).toThrow();
+  expect(snapshotText(sql)).toBe(text);
+});
+test("foreign key damage is rejected in isolation", () => {
+  const d = JSON.parse(snapshotText(sql));
+  d.records.project_notes[0].note = "missing";
+  expect(() => stage(seal(JSON.stringify(d), pass), pass, tmp)).toThrow();
+});
+test("PIN lock throttles guesses and recovers after the delay", () => {
+  changePin(sql, "", "783924");
+  expect(snapshotText(sql)).not.toContain("783924");
+  for (let i = 0; i < 5; i++) expect(verifyPin(sql, "222222", 100)).toBe(false);
+  expect(verifyPin(sql, "783924", 1000)).toBe(false);
+  expect(verifyPin(sql, "783924", 31000)).toBe(true);
+  expect(policy(sql).attempts).toBe(0);
+  expect(shouldLock({ ...policy(sql), timeout: 1 }, false, 59000)).toBe(false);
+  expect(shouldLock({ ...policy(sql), timeout: 1 }, false, 60000)).toBe(true);
+  expect(shouldLock(policy(sql), false, -1)).toBe(true);
+  changePin(sql, "783924", "");
+  expect(policy(sql).pin_id).toBe("");
+});
+test("exports preserve decimals and escape spreadsheet formulas and quotes", () => {
+  expect(csv(sql)).toContain(
+    '"Studio bank","","",3.50,"INR","Cash","\'=DANGER,""x"""',
+  );
+  const json = jsonExport(sql);
+  expect(json).toContain("private-client");
+  for (const hidden of [
+    "private-reflection",
+    "attachment text",
+    "JVBERg==",
+    "device_policy",
+  ])
+    expect(json).not.toContain(hidden);
+});
+test("dashboard defaults, duplicate rejection, dates and time", () => {
+  const d = appearance(sql);
+  expect(visible(d, ["Planner"])).toContain("Tasks");
+  expect(() => customize(sql, { ...d, widgets: ["Notes", "Notes"] })).toThrow();
+  customize(sql, { ...d, widgets: ["Habits", "Agenda"] });
+  expect(visible(appearance(sql), [])).toEqual(["Habits", "Agenda"]);
+  expect(weekStart("2026-12-13", "Sunday")).toBe("2026-12-13");
+  expect(clockText("00:01 – 12:30", "12-hour")).toBe("12:01 am – 12:30 pm");
+  expect(backupDue(sql, Date.now())).toBe(true);
+});
+function value() {
+  return {
+    c: { sql },
+    p: { modules: ["Planner"], currency: "INR", theme: "Light" },
+    refresh: jest.fn(),
+  } as unknown as NonNullable<React.ContextType<typeof Session>>;
+}
+test("widget move buttons persist order", () => {
+  render(
+    <Session.Provider value={value()}>
+      <Personalize />
+    </Session.Provider>,
+  );
+  fireEvent.press(screen.getByLabelText("Move Agenda up"));
+  expect(appearance(sql).widgets?.[0]).toBe("Agenda");
+});
+test("quick savings contribution uses the real allocation rules", () => {
+  const done = jest.fn();
+  render(
+    <Session.Provider value={value()}>
+      <Savings done={done} />
+    </Session.Provider>,
+  );
+  fireEvent.changeText(screen.getByLabelText("Contribution · INR"), "10.15");
+  fireEvent.press(screen.getByText("Set aside"));
+  expect(goals(sql, "2026-12-15")[0]?.total).toBe(1015);
+  expect(done).toHaveBeenCalledTimes(1);
+});
+test("invalid schema and incompatible dates cannot be loaded", () => {
+  const d = JSON.parse(snapshotText(sql));
+  expect(() =>
+    stage(seal(JSON.stringify({ ...d, schema: 10 }), pass), pass, tmp),
+  ).toThrow();
+  d.records.ledger[0].day = "2026-02-30";
+  expect(() => stage(seal(JSON.stringify(d), pass), pass, tmp)).toThrow();
+});
+test("journal and PIN protection on the receiving device survive a replacement", () => {
+  const checked = stage(backup(sql, pass), pass, tmp);
+  sql.execSync(
+    "UPDATE journal_settings SET locked=1; UPDATE device_policy SET pin_id='local-device' ",
+  );
+  checked.apply(sql, { file: backup(sql, pass), pass });
+  expect(policy(sql).pin_id).toBe("local-device");
+  expect(sql.getFirstSync("SELECT locked FROM journal_settings")).toEqual({
+    locked: 1,
+  });
+});
+test("empty onboarding database cannot be used as a replacement archive", () => {
+  const empty = connection();
+  try {
+    empty.execSync(migrations.join("\n"));
+    expect(() => stage(backup(empty, pass), pass, tmp)).toThrow();
+  } finally {
+    empty.closeSync();
+  }
+});
+test("offline payment, transfer, task and reminder survive encrypted restore and disk reopen", () => {
+  const day = "2026-12-15";
+  sql.execSync(
+    "INSERT INTO accounts VALUES('b',0,0,'p','Second bank','Bank','INR',0,0)",
+  );
+  const draft = {
+    account: "a",
+    amount: "10.05",
+    description: "Advance",
+    day,
+    time: "10:00",
+    category: "",
+    destination: "",
+    method: "UPI" as const,
+    tags: "",
+  };
+  saveTransaction(sql, { ...draft, kind: "Income" }, undefined, "pr");
+  saveTransaction(sql, {
+    ...draft,
+    kind: "Transfer",
+    destination: "b",
+    amount: "2.01",
+  });
+  complete(sql, ["t"], true, day);
+  const event = saveEvent(sql, appointment(day, "pr", "Studio", "Follow-up"));
+  const jobs = (db: DB) =>
+    calendarJobs(db, new Date(day + "T08:00").getTime()).filter(
+      (j) => j.record === event,
+    );
+  expect(jobs(sql)).toHaveLength(1);
+  const checked = stage(backup(sql, pass), pass, tmp);
+  const fs = process.getBuiltinModule("node:fs");
+  const dir = fs.mkdtempSync(
+    process.getBuiltinModule("node:os").tmpdir() + "/dayos-",
+  );
+  const path = dir + "/restored.db";
+  try {
+    const dest = connection(path);
+    try {
+      dest.execSync("PRAGMA foreign_keys=ON;" + migrations.join("\n"));
+      checked.apply(dest);
+    } finally {
+      dest.closeSync();
+    }
+    const reopened = connection(path);
+    try {
+      expect(reopened.getAllSync("PRAGMA foreign_key_check")).toEqual([]);
+      expect(
+        reopened.getFirstSync("SELECT done FROM entries WHERE id='t'"),
+      ).toEqual({ done: 1 });
+      expect(search(reopened, "sketch", "Note")[0]?.id).toBe("n");
+      expect(jobs(reopened)).toEqual(jobs(sql));
+      expect(profit(reopened, "pr", day)).toMatchObject({
+        received: 1005n,
+        cost: 350n,
+        realized: 655n,
+        outstanding: 2495n,
+      });
+      expect(balances(reopened).get("a")).toBe(454n);
+      expect(balances(reopened).get("b")).toBe(201n);
+    } finally {
+      reopened.closeSync();
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+test("personal details are atomic, device-only and absent from exports", () => {
+  const info = {
+    ...local(sql),
+    email: "demo@example.org",
+    phone: "+91 1234567890",
+    occupation: "Engineer",
+    bio: "Private description",
+  };
+  saveLocal(sql, {
+    ...local(sql),
+    start: "Notes",
+    priority: "Urgent",
+    account: "a",
+    haptics: false,
+  });
+  savePersonal(sql, "p", "Owner updated", info, "");
+  expect(local(sql)).toMatchObject({
+    email: info.email,
+    start: "Notes",
+    haptics: false,
+  });
+  expect(() =>
+    savePersonal(sql, "p", "Rejected", { ...info, email: "broken" }, ""),
+  ).toThrow();
+  expect(sql.getFirstSync("SELECT name FROM profile")).toEqual({
+    name: "Owner updated",
+  });
+  expect(() =>
+    savePersonal(sql, "p", "Bad image", info, "file:///photo"),
+  ).toThrow();
+  expect(avatar(sql)).toBe("");
+  expect(summary(sql)).toMatchObject({ tasks: 0, notes: 1, payments: 1 });
+  expect(usage(sql).database).toBeGreaterThan(0);
+  expect(usage(sql).attachments).toBeGreaterThan(0);
+  for (const s of [snapshotText(sql), jsonExport(sql), csv(sql)])
+    expect(s).not.toContain(info.email);
+});
+test("a pre-upgrade schema 9 archive restores into a version 10 database", () => {
+  const legacy = connection();
+  try {
+    legacy.execSync(migrations.slice(0, 9).join("\n"));
+    legacy.execSync(
+      `INSERT INTO profile VALUES('old',1,1,'Legacy','INR','Light','[]',0)`,
+    );
+    const checked = stage(backup(legacy, pass), pass, tmp);
+    saveLocal(sql, { ...local(sql), bio: "Owner only" });
+    checked.apply(sql, { file: backup(sql, pass), pass });
+    expect(local(sql).bio).toBe("");
+    expect(sql.getFirstSync("SELECT name FROM profile")).toEqual({
+      name: "Legacy",
+    });
+  } finally {
+    legacy.closeSync();
+  }
+});
+test("snapshot pagination retains every row and refuses oversized attachments", () => {
+  sql.execSync(
+    `WITH RECURSIVE n(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM n WHERE i<96) INSERT INTO entries SELECT 'page'||i,1,2,'p','Note','Page','2026-12-15',0 FROM n`,
+  );
+  expect(JSON.parse(snapshotText(sql)).records.entries).toHaveLength(99);
+  sql.execSync("UPDATE note_files SET content=hex(zeroblob(4200000))");
+  expect(() => snapshotText(sql)).toThrow(/8 MiB/);
+  expect(jsonExport(sql)).not.toContain("note_files");
+});
+test("old preferences default to Daybreak and each local logo preserves other settings", () => {
+  sql.runSync(
+    "INSERT INTO local_preferences VALUES(?,?)",
+    "p",
+    JSON.stringify({ haptics: false, priority: "High" }),
+  );
+  expect(local(sql).logo).toBe("Daybreak");
+  render(
+    <Session.Provider value={value()}>
+      <Personalize />
+    </Session.Provider>,
+  );
+  for (const logo of [
+    "Folio",
+    "Bloom",
+    "Stride",
+    "Orbit",
+    "Meridian",
+    "Daybreak",
+  ]) {
+    fireEvent.press(screen.getByLabelText(logo + " logo"));
+    expect(local(sql)).toMatchObject({
+      logo,
+      priority: "High",
+      haptics: false,
+    });
+  }
+  expect(snapshotText(sql)).not.toContain("Daybreak");
+});
+
+test("Today keeps task progress separate from events and freelance deadlines", () => {
+  const day = "2026-12-15";
+  expect(visible(appearance(sql), ["Planner", "Finance"]).slice(0, 7)).toEqual([
+    "Balances",
+    "Agenda",
+    "Tasks",
+    "Savings",
+    "Habits",
+    "Focus",
+    "Reminders",
+  ]);
+  sql.runSync("UPDATE projects SET deadline=? WHERE id='pr'", day);
+  expect(schedule(sql, day).map((e) => e.title)).toEqual(["Studio"]);
+  expect(checklist(sql, day).done).toBe(0);
+  complete(sql, ["t"], true, day);
+  expect(checklist(sql, day).done).toBe(1);
+});
+test("Today filters stale and dismissed reminders and resolves task titles", () => {
+  for (const [fire, state] of [
+    [1, "Scheduled"],
+    [3, "Dismissed"],
+    [5, "Scheduled"],
+    [4, "Pending"],
+  ] as const)
+    sql.runSync(
+      "INSERT INTO notification_jobs(id,scope,kind,record,day,fire,state,revision) VALUES(?,'task','Task','t','2026-12-15',?,?,'')",
+      String(fire),
+      fire,
+      state,
+    );
+  expect(reminders(sql, 2)).toEqual([
+    { id: "4", title: "Call studio", fire: 4 },
+    { id: "5", title: "Call studio", fire: 5 },
+  ]);
+});
+test("expense category and payment pages retain the amount and save the selected category", () => {
+  const session = value(),
+    done = jest.fn();
+  sql.execSync(
+    "INSERT INTO categories(id,name,created,updated) VALUES('books','Books',1,1)",
+  );
+  session.wallets = sql.getAllSync("SELECT * FROM accounts");
+  useSheet.getState().show("Expense");
+  render(
+    <Session.Provider value={session}>
+      <TransactionForm kind="Expense" duplicate={false} done={done} />
+    </Session.Provider>,
+  );
+  const tap = (label: string) => fireEvent.press(screen.getByLabelText(label));
+  fireEvent.changeText(screen.getByLabelText("Amount · INR"), "12.50");
+  tap("Category");
+  tap("Books");
+  tap("Payment & date");
+  tap("Cash");
+  tap("Done");
+  expect(screen.getByDisplayValue("12.50")).toBeTruthy();
+  tap("Save expense");
+  expect(done).toHaveBeenCalledTimes(1);
+  expect(
+    sql.getFirstSync(
+      "SELECT amount,method,category FROM ledger WHERE category='books'",
+    ),
+  ).toMatchObject({ amount: 1250, method: "Cash", category: "books" });
+});

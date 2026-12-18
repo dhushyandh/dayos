@@ -75,3 +75,9 @@ Task completion retains the original due date and actual completion timestamp. A
 Quick entry defaults to Inbox. Details carries the unsaved title and chosen date through PageContext. Notes create task_notes links on save. Event follow-ups copy the saved project and store a trailing dayos-event reference in the editable task description. Removing that line detaches the link. A missing source event leaves the task intact. Database version 10 and portable archive schema 9 are unchanged.
 
 A focus session snapshots the open task's project at start, falling back to an explicitly selected project for an unassigned task. Task and project totals combine finished elapsed time with the one active session. Daily and weekly metrics use local-midnight intersections with persisted segments and the current running interval. Breaks are excluded. Native scheduling failures leave affected jobs pending while remaining jobs are attempted. Reconciliation retries on refresh or foreground.
+
+## Local visual summaries
+
+The Finance calendar reads one bounded, grouped SQLite query for the selected and preceding months. The date keys are local calendar dates. Keep SQL sums as decimal text until converted to integer minor units. Compare net spending after refunds against the previous month through the same day for an open month, or the whole preceding month for a closed month. Omit the percent when the prior net is nonpositive. Day intensity represents gross purchases. A refund does not erase a purchase day. Days without recorded purchases and consecutive days at the selected period end exclude future dates. Hide the statistics when the elapsed period has no expense or refund records.
+
+Account card palette indices are optional device preferences keyed by account ID. No table or backup version changed. Focus, habit and task cards consume the existing weekly insights snapshot. Charts require no network access, image capture or embedded browser.

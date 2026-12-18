@@ -140,3 +140,9 @@ Physical acceptance is pending. Record phone model, Android version, installed A
 3. Force-stop, reopen, cancel unlock and confirm the dashboard stays hidden. Unlock with a matching biometric and separately with the existing DayOS PIN. Test immediate background lock, timed resume, background during verification, Android Back and device lockout.
 4. Cancel Disable, restart and confirm the lock is still enabled. Authenticate to disable. Confirm the PIN still protects the app after restart, and all records and backup access are intact. Verify protected journal and backup flows.
 5. On a second device, check unavailable hardware, face unlock, enrollment removal, restored enrollment, interrupted prompts and previous signed build upgrade. Confirm no PIN bypass, automatic database recreation or sensitive logs.
+
+## Android layout checks
+
+The DayOS Android layouts workflow builds an isolated ARM64 and x86_64 QA APK. Its second job installs the APK on an ephemeral API 35 emulator. scripts/android-layout.ts operates only on that disposable emulator. The layout checks use the accessibility hierarchy with screen-capture protection enabled. They exercise setup, navigation, account appearance and spending calendar controls at 320, 360, 390 and 430 dp with larger text.
+
+Also inspect real-device text wrapping, screen reader output, empty and crowded calendars, the tallest bars, swipe and arrow navigation, rotation, long account names, very large values, the balance eye and persisted colour selection. Check contrast in both themes, reduced motion and scrolling on budget hardware. Bounds and accessibility tests cannot establish pixel quality or frame rate.

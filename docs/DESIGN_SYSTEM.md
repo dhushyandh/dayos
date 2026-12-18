@@ -197,3 +197,11 @@ Daybreak is the primary DayOS mark. Its D frames a terracotta sun over a hillsid
 ## Logo preferences
 
 More → Appearance & dashboard offers Daybreak, Folio, Bloom, Stride, Orbit and Meridian. Each mark uses a light and a dark variant. The selected symbol appears in Today and About. Selection uses a labeled radio group with a check and outline. Each control is at least 84 × 96 dp. Symbol vectors are in assets/brand/vectors and mobile PNGs in assets/brand/symbols. Keep the adaptive foreground padding distinct from in-app art.
+
+## Finance, Insights and navigation · December 18
+
+Keep the dock in the tab layout so pages end above its touch targets. The pill tracks the measured tab strip. Respect system reduced motion, DayOS reduced motion and the local haptic preference. Icon labels remain available to TalkBack. Use circular coloured actions below the espresso balance card.
+
+Use DayGrid for the isometric and flat views of the same calendar. Keep selection when changing projection. A date can also be reached with the previous and next controls. Never encode the amount only in colour. Use Ring for category shares and goal progress, Trend for small bar or area series and Deck for a swipeable set of cards with explicit controls. Silk layers SVG washes and curves behind cream text. Reuse Newsreader for the metric and DM Sans for context.
+
+Wallet colours are local to an account on this device. The eye controls the shared visibility preference. No amounts belong in hidden chart descriptions or navigation labels.

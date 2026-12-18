@@ -1,3 +1,6 @@
+import { Dock, tabs } from "../src/shared/Dock";
+import { SpendingCalendar } from "../src/features/finance/Activity";
+import { Theme } from "../src/shared/ui";
 import { monthlyActivity } from "../src/core/spending";
 import { TransactionForm } from "../src/features/finance/TransactionForm";
 import { reminders, checklist, schedule } from "../src/core/dashboard";
@@ -568,4 +571,72 @@ test("empty leap month, zero baseline, first weekday and local card colour", () 
   expect(() =>
     saveLocal(sql, { ...local(sql), walletColors: { a: 5 } }),
   ).toThrow();
+});
+test("calendar changes date, switches projection and hides daily data in privacy mode", async () => {
+  const calendar = (hidden: boolean) => (
+    <Session.Provider value={value()}>
+      <Theme
+        mode={hidden ? "Dark" : "Light"}
+        settings={{
+          ...appearance(sql),
+          motion: "Reduced",
+          balances: hidden ? "Hidden" : "Visible",
+        }}
+      >
+        <SpendingCalendar month="2026-12" />
+      </Theme>
+    </Session.Provider>
+  );
+  jest.useFakeTimers({ now: new Date(2026, 11, 16, 12) });
+  try {
+    const view = await render(calendar(false));
+    expect(screen.getByText("No purchases")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Previous day"));
+    expect(screen.getByText("₹3.50")).toBeTruthy();
+    await fireEvent.press(screen.getByText("2D"));
+    expect(screen.getByText("₹3.50")).toBeTruthy();
+    await view.rerender(calendar(true));
+    expect(screen.queryByText("₹3.50")).toBeNull();
+    expect(screen.queryByLabelText("Previous day")).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+test("daily totals preserve integer minor units above JS safe integer range", () => {
+  sql.execSync(`WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<100)
+  INSERT INTO ledger SELECT 'big-'||n,0,0,'Expense',99999999999999,'a',NULL,NULL,'Cash','2026-12-15','12:00','','' FROM numbers`);
+  expect(monthlyActivity(sql, "2026-12", "2026-12-31", "Monday").net).toBe(
+    99999999999999n * 100n + 350n,
+  );
+});
+test("dock respects prevented presses, routes by key and keeps quick capture accessible", async () => {
+  const emit = jest.fn(() => ({ defaultPrevented: false })),
+    navigateToTab = jest.fn();
+  const props = {
+    emitter: { emit },
+    navigateToTab,
+    insets: { left: 0, right: 0, bottom: 32, top: 0 },
+    state: {
+      index: 0,
+      routes: tabs.map(([name]) => ({ name, key: name + "-route" })),
+    },
+  } as unknown as React.ComponentProps<typeof Dock>;
+  await render(
+    <Theme
+      mode="Dark"
+      settings={{ ...appearance(sql), motion: "Reduced", haptics: false }}
+    >
+      <Dock {...props} />
+    </Theme>,
+  );
+  for (const [, title] of tabs)
+    expect(screen.getByLabelText(title)).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText("Today"));
+  emit.mockReturnValueOnce({ defaultPrevented: true });
+  await fireEvent.press(screen.getByLabelText("Finance"));
+  expect(navigateToTab).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByLabelText("Planner"));
+  expect(navigateToTab).toHaveBeenCalledWith("planner-route");
+  await fireEvent.press(screen.getByLabelText("Quick add"));
+  expect(useSheet.getState().mode).toBe("Choose");
 });

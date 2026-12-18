@@ -1,3 +1,9 @@
+# DayOS · Mobile finance and insights · December 18, 2026
+
+Main now includes the floating dock, circular actions, spend calendar, wallet cards, local preference colours and weekly insight cards. No schema, archive, signing or authentication changes.
+
+Passed TypeScript, lint, 174 tests in 14 suites, release and storage checks, alignment fixtures and Android Hermes export. [Android layout run](https://github.com/dhushyandh/dayos/actions/runs/50273535100) started for 5d6ed12. Emulator results are pending at this checkpoint. Physical phone acceptance, visual checks and performance on budget hardware remain open.
+
 # DayOS · Android biometric lock · December 18, 2026
 
 On main, Settings → Privacy, onboarding and the lock screen now show the authentication outcome. Enable and disable require successful verification in Settings. Android enrollment guidance, one prompt at a time, timeout and background cancellation protect against silent failures and stale results. PIN policy and encrypted storage formats are unchanged. The original phone's failure has not been reproduced here.

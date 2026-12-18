@@ -10,6 +10,7 @@ import {
   Local,
 } from "../../core/local";
 import { useStyle, Button, Field, Type, Row, Choices } from "../../shared/ui";
+import { commitTime } from "../../core/timeInput";
 import { useState, useEffect } from "react";
 import { Alert, Linking, View, AppState } from "react-native";
 import * as N from "expo-notifications";
@@ -197,6 +198,7 @@ export function Alerts({ settings = false }: { settings?: boolean }) {
           {options.map(([key, label]) => (
             <Field
               key={key}
+              time
               label={label}
               value={d[key]}
               onChangeText={(v) => {
@@ -214,8 +216,17 @@ export function Alerts({ settings = false }: { settings?: boolean }) {
           <Button
             label="Save preferences"
             onPress={() => {
+              const next = {
+                ...d,
+                morning: commitTime(d.morning),
+                evening: commitTime(d.evening),
+                overdue: commitTime(d.overdue),
+                quiet_start: commitTime(d.quiet_start),
+                quiet_end: commitTime(d.quiet_end),
+              };
+              set(next);
               try {
-                configure(sql, d);
+                configure(sql, next);
                 refresh();
                 report("Preferences saved.");
               } catch (e) {

@@ -7,6 +7,7 @@ import {
 } from "expo-file-system/legacy";
 import { attachWork } from "../../core/work";
 import { attachNote, noteLabels } from "../../core/notes";
+import { commitTime } from "../../core/timeInput";
 import { useState, useRef } from "react";
 import { Alert, Image, View } from "react-native";
 import { randomUUID } from "expo-crypto";
@@ -319,8 +320,10 @@ export function TaskForm({ done }: { done: () => void }) {
   function submit() {
     if (saving.current) return;
     saving.current = true;
+    const next = { ...d, remind: commitTime(d.remind) };
+    if (next.remind !== d.remind) set(next);
     try {
-      saveTask(c.sql, p.id, d, today, target);
+      saveTask(c.sql, p.id, next, today, target);
     } catch (e) {
       saving.current = false;
       warn(message(e));

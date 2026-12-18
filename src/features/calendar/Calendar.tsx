@@ -14,7 +14,8 @@ import {
 } from "../../shared/ui";
 import { appointment } from "../../core/work";
 import { useState } from "react";
-import { Pressable, View, Alert } from "react-native";
+import { Pressable, View, Alert, useWindowDimensions } from "react-native";
+import { commitTime } from "../../core/timeInput";
 import { useSession, useSheet, localDay } from "../../core/session";
 import {
   agenda,
@@ -373,15 +374,16 @@ export function EventForm({ done }: { done: () => void }) {
     { step, openStep, back: goBack } = useSheet(),
     [error, warn] = useState("");
   const [timed, timing] = useState(!!d.starts);
+  const wide = useWindowDimensions().width >= 560;
   if (target && !prior) return <Type>Event no longer available.</Type>;
   const options = projects(sql);
   function change(p: Partial<EventDraft>) {
     set({ ...d, ...p });
     warn("");
   }
-  function commit() {
+  function commit(next = d) {
     try {
-      saveEvent(sql, d, prior);
+      saveEvent(sql, next, prior);
       done();
     } catch (e) {
       warn(message(e));
@@ -389,14 +391,19 @@ export function EventForm({ done }: { done: () => void }) {
   }
   function save() {
     try {
-      if (timed && (!d.starts || !d.ends)) return warn("Enter both times.");
-      const hits = conflicts(sql, d, target);
+      const next = timed
+        ? { ...d, starts: commitTime(d.starts), ends: commitTime(d.ends) }
+        : d;
+      if (next !== d) set(next);
+      if (timed && (!next.starts || !next.ends))
+        return warn("Enter both times.");
+      const hits = conflicts(sql, next, target);
       if (hits.length)
         Alert.alert("Schedule conflict", hits.slice(0, 4).join(", "), [
           { text: "Keep editing" },
-          { text: "Save anyway", onPress: commit },
+          { text: "Save anyway", onPress: () => commit(next) },
         ]);
-      else commit();
+      else commit(next);
     } catch (e) {
       warn(message(e));
     }
@@ -510,15 +517,15 @@ export function EventForm({ done }: { done: () => void }) {
           }}
         />
         {timed && (
-          <View style={{ flexDirection: "row", gap: 12 }}>
-            <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: wide ? "row" : "column", gap: 12 }}>
+            <View style={wide ? { flex: 1 } : undefined}>
               <Field
                 label="Start · HH:mm"
                 value={d.starts}
                 onChangeText={(starts) => change({ starts })}
               />
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={wide ? { flex: 1 } : undefined}>
               <Field
                 label="End · HH:mm"
                 value={d.ends}

@@ -23,10 +23,14 @@ import { syncReminders } from "../src/core/financeReminders";
 import { local } from "../src/core/local";
 import { Tabs, router, usePathname } from "expo-router";
 import { Dock, tabs } from "../src/shared/Dock";
-import { AppState, Alert } from "react-native";
+import { AppState, Platform, Alert } from "react-native";
 import { useState, useEffect, useRef } from "react";
 import { useFonts } from "expo-font";
-import { usePreventScreenCapture } from "expo-screen-capture";
+import {
+  allowScreenCaptureAsync,
+  isAvailableAsync,
+  preventScreenCaptureAsync,
+} from "expo-screen-capture";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import {
@@ -222,8 +226,29 @@ function Home({
     </Theme>
   );
 }
+function useScreenCaptureGuard() {
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    let active = true;
+    isAvailableAsync()
+      .then((available) => {
+        if (available && active) return preventScreenCaptureAsync();
+      })
+      .catch((error) => {
+        console.error(`Failed to prevent screen capture: ${error}`);
+      });
+    return () => {
+      active = false;
+      isAvailableAsync()
+        .then((available) => {
+          if (available) return allowScreenCaptureAsync();
+        })
+        .catch(() => {});
+    };
+  }, []);
+}
 export default function Root() {
-  usePreventScreenCapture();
+  useScreenCaptureGuard();
   const [fonts, fontError] = useFonts({
     Serif: require("@expo-google-fonts/newsreader/500Medium/Newsreader_500Medium.ttf"),
     Italic: require("@expo-google-fonts/newsreader/400Regular_Italic/Newsreader_400Regular_Italic.ttf"),
@@ -391,7 +416,7 @@ export default function Root() {
 }
 
 export function ErrorBoundary({ retry }: { retry: () => Promise<void> }) {
-  usePreventScreenCapture();
+  useScreenCaptureGuard();
   return (
     <Theme mode="System">
       <Page>

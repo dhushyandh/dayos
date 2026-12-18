@@ -1,4 +1,5 @@
 import { displayDate } from "../../core/dateInput";
+import { commitTime } from "../../core/timeInput";
 import {
   Check,
   Wallet,
@@ -120,8 +121,10 @@ export function TransactionForm({
   function save() {
     if (saving.current) return;
     saving.current = true;
+    const next = { ...d, time: commitTime(d.time) };
+    if (next.time !== d.time) set(next);
     try {
-      saveTransaction(sql, d, editing ? entry.id : undefined, project);
+      saveTransaction(sql, next, editing ? entry.id : undefined, project);
     } catch (e) {
       saving.current = false;
       warn(message(e));

@@ -9,6 +9,7 @@ import {
   Choices,
 } from "../../shared/ui";
 import { weekStart, clockText } from "../../core/appearance";
+import { commitTime } from "../../core/timeInput";
 import { useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import {
@@ -119,11 +120,13 @@ export function HabitForm({
     warn("");
   }
   function save() {
+    const next = { ...d, reminder: commitTime(d.reminder) };
+    if (next.reminder !== d.reminder) set(next);
     try {
       saveHabit(
         sql,
         {
-          ...d,
+          ...next,
           target:
             count && /^\d+$/.test(amount) ? Number(amount) : count ? 0 : 1,
         },

@@ -1,5 +1,7 @@
 import { CalendarPicker } from "./CalendarPicker";
+import { TimePicker } from "./TimePicker";
 import { displayDate, editDate } from "../core/dateInput";
+import { commitTime, editTime, timeValid } from "../core/timeInput";
 import { dateValid } from "../core/ledger";
 import {
   Check,
@@ -702,28 +704,43 @@ export function Field({
   icon: Icon,
   emphasis = "normal",
   prefix,
+  time: timeProp,
   style,
   onFocus,
   onBlur,
+  onSubmitEditing,
   ...props
 }: TextInputProps & {
   label: string;
   icon?: LucideIcon;
   emphasis?: "normal" | "title" | "amount";
   prefix?: string;
+  time?: boolean;
 }) {
   const c = useColors(),
     [focused, focus] = useState(false),
     [calendar, toggleCalendar] = useState(false),
+    [clockPicker, toggleClockPicker] = useState(false),
     monday = useStyle().first_day === "Monday";
-  const raw = props.value ?? "",
-    invalid = !!raw && !dateValid(raw);
   const date = label.includes("DD-MM-YYYY"),
-    time = /HH:mm/i.test(label);
+    time = timeProp ?? /HH:mm/i.test(label);
+  const raw = props.value ?? "",
+    invalid =
+      !!raw && (date ? !dateValid(raw) : time ? !timeValid(raw) : false);
   const Glyph = Icon ?? (date ? CalendarDays : time ? Clock3 : undefined);
   const amount = emphasis === "amount",
     title = emphasis === "title";
   const caption = label.replace(/ (?:· |\()(DD-MM-YYYY|HH:mm)\)?$/i, "");
+  const formatHint = date
+    ? "DD-MM-YYYY"
+    : time && caption !== label
+      ? "HH:mm"
+      : "";
+  function normalizeTime() {
+    if (!time) return;
+    const next = commitTime(raw);
+    if (next !== raw) props.onChangeText?.(next);
+  }
   return (
     <View style={{ gap: 8 }}>
       <View
@@ -736,9 +753,9 @@ export function Field({
         }}
       >
         <FieldLabel>{caption}</FieldLabel>
-        {caption !== label && (
+        {!!formatHint && (
           <Text style={{ fontFamily: "Sans", fontSize: 12, color: c.sub }}>
-            {date ? "DD-MM-YYYY" : "HH:mm"}
+            {formatHint}
           </Text>
         )}
       </View>
@@ -749,7 +766,10 @@ export function Field({
           alignItems: props.multiline ? "flex-start" : "center",
           borderWidth: 1.25,
           borderColor:
-            focused || calendar || (date && invalid && !focused)
+            focused ||
+            calendar ||
+            clockPicker ||
+            ((date || time) && invalid && !focused)
               ? c.accent
               : c.night
                 ? "#66584C"
@@ -785,7 +805,15 @@ export function Field({
                 onChangeText: (v: string) =>
                   props.onChangeText?.(editDate(raw, v)),
               }
-            : {})}
+            : time
+              ? {
+                  selectTextOnFocus: true,
+                  placeholder: props.placeholder ?? "HH:mm",
+                  maxLength: props.maxLength ?? 10,
+                  onChangeText: (v: string) =>
+                    props.onChangeText?.(editTime(raw, v)),
+                }
+              : {})}
           accessibilityLabel={props.accessibilityLabel ?? label}
           placeholderTextColor={c.sub}
           selectionColor={c.clay}
@@ -793,11 +821,17 @@ export function Field({
           onFocus={(e) => {
             focus(true);
             toggleCalendar(false);
+            toggleClockPicker(false);
             onFocus?.(e);
           }}
           onBlur={(e) => {
             focus(false);
+            normalizeTime();
             onBlur?.(e);
+          }}
+          onSubmitEditing={(e) => {
+            normalizeTime();
+            onSubmitEditing?.(e);
           }}
           style={[
             {
@@ -820,14 +854,17 @@ export function Field({
             style,
           ]}
         />
-        {date && props.editable !== false && (
+        {(date || time) && props.editable !== false && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={"Calendar for " + caption}
-            accessibilityState={{ expanded: calendar }}
+            accessibilityLabel={
+              (date ? "Calendar for " : "Time picker for ") + caption
+            }
+            accessibilityState={{ expanded: date ? calendar : clockPicker }}
             onPress={() => {
               Keyboard.dismiss();
-              toggleCalendar(!calendar);
+              if (date) toggleCalendar(!calendar);
+              else toggleClockPicker(!clockPicker);
             }}
             style={{
               width: 44,
@@ -837,7 +874,7 @@ export function Field({
               justifyContent: "center",
             }}
           >
-            {calendar ? (
+            {(date ? calendar : clockPicker) ? (
               <ChevronUp size={19} color={c.accent} />
             ) : (
               <ChevronDown size={19} color={c.accent} />
@@ -853,6 +890,14 @@ export function Field({
           Enter a valid date in DD-MM-YYYY format.
         </Text>
       )}
+      {time && invalid && !focused && !clockPicker && (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={{ fontFamily: "Sans", color: c.accent, fontSize: 13 }}
+        >
+          Enter a valid time in HH:mm format.
+        </Text>
+      )}
       {date && calendar && (
         <CalendarPicker
           value={raw}
@@ -862,6 +907,14 @@ export function Field({
             props.onChangeText?.(day);
             toggleCalendar(false);
           }}
+        />
+      )}
+      {time && clockPicker && (
+        <TimePicker
+          value={raw}
+          c={c}
+          choose={(next) => props.onChangeText?.(next)}
+          close={() => toggleClockPicker(false)}
         />
       )}
     </View>

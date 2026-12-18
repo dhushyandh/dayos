@@ -1,3 +1,4 @@
+import { UpdateSettings } from "./Updates";
 import { endpoint, errors as writingErrors } from "../core/writing";
 import { WritingField, WriteAccessSettings } from "../shared/WriteAssist";
 import { languages, tones } from "../../backend/contract";
@@ -59,6 +60,7 @@ import { BiometricButton } from "../shared/BiometricButton";
 export const groups = [
   "Profile",
   "General",
+  "App updates",
   "Privacy",
   "Storage",
   "Help",
@@ -302,6 +304,7 @@ export function Settings({
     }
   }
   if (group === "Profile") return <Personal dirty={dirty} />;
+  if (group === "App updates") return <UpdateSettings />;
   if (group === "General")
     return (
       <>

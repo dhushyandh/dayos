@@ -1,3 +1,11 @@
+# DayOS · Google authorization and OTA diagnostics candidate · December 18, 2026
+
+Based on b781f3b2. The candidate replaces manual codes with owner-only Google login for optional Write Assist. It adds SecureStore sessions, server revocation, shared Redis quotas and More → App updates. No change to app.json, SQLite schema, PIN, biometrics or backup format.
+
+Local checks passed with 205 mobile tests, 13 backend tests, both TypeScript checks, ESLint, storage and alignment fixtures, host SQLCipher, Android prebuild checks and Android Hermes export. Five backend tests were also run with disposable Redis. Drizzle 0.45.4 and Zod 4.6.7 removed the two high findings. The app audit still reports 26 moderate findings through glob, minimatch and css-what and their parents. Review compatible Expo and Jest upgrades separately instead of forcing a downgrade. Backend audit reported zero.
+
+Release blocked pending CI, installed APK inspection, EAS preview scope review, server OAuth and Redis configuration, owner sign-in, live Gemini verification and physical Android acceptance. Local prebuild verified the runtime and URL but did not inject an EAS channel. One reported download does not confirm activation. See [diagnosis](TESTING.md#android-update-diagnosis-before-publishing-again). No new OTA, APK or production cutover.
+
 # DayOS · Write Assist free-tier provider follow-up · December 18, 2026
 
 The private production route was enabled after the owner confirmed an unbilled Gemini project. An unauthenticated POST returned 401. The owner's authorized synthetic request returned 502 (upstream status was not exposed by the original service). Switched the backend to the documented Gemini 3.5 Flash-Lite model for lower-latency writing and added numerical upstream status diagnostics to authorized error responses and server logs. No raw provider errors, credentials, prompts or responses are logged. No mobile code, native dependencies, OTA settings or storage formats changed.

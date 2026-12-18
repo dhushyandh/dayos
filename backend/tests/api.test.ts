@@ -1,13 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handler } from "../api/write.ts";
+import { handler as create } from "../api/write.ts";
 import { actions } from "../contract.ts";
 const env = {
   WRITE_ENABLED: "true",
-  WRITE_ACCESS_CODE: "a".repeat(64),
+
   GEMINI_API_KEY: "server-secret",
   WRITE_DAILY_CAP: "10",
 };
+const token = "a".repeat(43) + "." + "b".repeat(43);
+const security = {
+  verify: async (header: string | null) => header === "Bearer " + token,
+  reserve: async () => true,
+};
+function handler(env: NodeJS.ProcessEnv, send: typeof fetch, clock = Date.now) {
+  return create(env, send, clock, security);
+}
 const input = {
   action: "Translate",
   context: "Note",
@@ -15,11 +23,7 @@ const input = {
   language: "Tamil",
   text: "Private draft",
 };
-const req = (
-  v: unknown = input,
-  ip = "192.0.2.1",
-  code = env.WRITE_ACCESS_CODE,
-) =>
+const req = (v: unknown = input, ip = "192.0.2.1", code = token) =>
   new Request("https://example.org/api/write", {
     method: "POST",
     headers: {
@@ -75,10 +79,7 @@ test("private credentials fail closed and never reach Gemini", async () => {
     calls++;
     return good();
   };
-  assert.equal(
-    (await handler({ ...env, WRITE_ACCESS_CODE: "" }, send)(req())).status,
-    503,
-  );
+  assert.equal((await create(env, send)(req())).status, 503);
   const run = handler(env, send);
   assert.equal((await run(req(input, "192.0.2.1", ""))).status, 401);
   assert.equal(
@@ -191,4 +192,26 @@ test("concurrent requests cannot oversubscribe the provider slots", async () => 
     [200, 200, 200, 200],
   );
   assert.equal((await run(req())).status, 200);
+});
+
+test("shared quota and store outage fail closed before Gemini", async () => {
+  for (const [reserve, expected] of [
+    [async () => false, 429],
+    [
+      async () => {
+        throw Error();
+      },
+      503,
+    ],
+  ] as const) {
+    const run = create(
+      env,
+      async () => {
+        assert.fail("unexpected generation");
+      },
+      Date.now,
+      { ...security, reserve },
+    );
+    assert.equal((await run(req())).status, expected);
+  }
 });

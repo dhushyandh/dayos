@@ -14,6 +14,13 @@ assert.equal(
   require("../package-lock.json").packages[""].version,
   expo.version,
 );
+assert.equal(expo.scheme, "dayos");
+assert.equal(expo.runtimeVersion.policy, "appVersion");
+assert.equal(
+  expo.updates.url,
+  "https://u.expo.dev/" + expo.extra.eas.projectId,
+);
+assert.equal(require("../eas.json").build.preview.channel, "preview");
 const debug = "debug { signingConfig signingConfigs.debug }";
 const template =
   debug + " release { // generated\n signingConfig signingConfigs.debug }";
@@ -51,6 +58,18 @@ if (process.argv.includes("--native")) {
       "utf8",
     ),
     /ReactActivity extends AppCompatActivity/,
+  );
+  assert.ok(
+    manifest.includes(
+      'android:name="expo.modules.updates.ENABLED" android:value="true"',
+    ),
+  );
+  assert.ok(manifest.includes(expo.updates.url));
+  assert.ok(manifest.includes('android:scheme="dayos"'));
+  assert.ok(
+    read("app/src/main/res/values/strings.xml").includes(
+      ">" + expo.version + "</string>",
+    ),
   );
   const gradle = read("app/build.gradle");
   assert.equal(unsignedRelease(gradle), gradle);

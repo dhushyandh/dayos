@@ -1,3 +1,4 @@
+import { recordLaunch } from "../src/core/updateHistory";
 import { WritingPreferences } from "../src/shared/WriteAssist";
 import { Brand, Mark } from "../src/shared/Brand";
 import {
@@ -252,6 +253,11 @@ function useScreenCaptureGuard() {
 }
 export default function Root() {
   useScreenCaptureGuard();
+  useEffect(() => {
+    void recordLaunch().catch(() => {
+      /* History is optional. The updates screen reports failures. */
+    });
+  }, []);
   const [fonts, fontError] = useFonts({
     Serif: require("@expo-google-fonts/newsreader/500Medium/Newsreader_500Medium.ttf"),
     Italic: require("@expo-google-fonts/newsreader/400Regular_Italic/Newsreader_400Regular_Italic.ttf"),
@@ -420,6 +426,11 @@ export default function Root() {
 
 export function ErrorBoundary({ retry }: { retry: () => Promise<void> }) {
   useScreenCaptureGuard();
+  useEffect(() => {
+    void recordLaunch().catch(() => {
+      /* History is optional. The updates screen reports failures. */
+    });
+  }, []);
   return (
     <Theme mode="System">
       <Page>

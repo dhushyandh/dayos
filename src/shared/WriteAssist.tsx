@@ -1,4 +1,11 @@
 import {
+  login,
+  logout,
+  signedIn,
+  onSessionChange,
+  endpoint,
+} from "../core/aiSession";
+import {
   createContext,
   useContext,
   useEffect,
@@ -18,20 +25,11 @@ import {
   actions,
   languages,
   maxInput,
-  validAccessCode,
   tones,
   type WritingRequest,
 } from "../../backend/contract";
 import type { Local } from "../core/local";
-import {
-  clearWriteAccess,
-  editText,
-  errors,
-  readWriteAccess,
-  saveWriteAccess,
-  suggest,
-  type Range,
-} from "../core/writing";
+import { editText, errors, suggest, type Range } from "../core/writing";
 import { Button, Dropdown, Field, FormGroup, Row, Type, useColors } from "./ui";
 
 type Prefs = Pick<Local, "writeEnabled" | "writeLanguage" | "writeTone">;
@@ -351,86 +349,75 @@ function Panel({
   );
 }
 export function WriteAccessSettings() {
-  const [code, setCode] = useState("");
-  const [configured, setConfigured] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("");
-  const mounted = useRef(true);
+  const [connected, set] = useState<boolean | null>(null),
+    [busy, wait] = useState(false),
+    [message, report] = useState("");
   useEffect(() => {
-    mounted.current = true;
-    void readWriteAccess().then(
-      (value) => {
-        if (mounted.current) setConfigured(!!value);
-      },
-      () => {
-        if (mounted.current) setStatus("Secure storage is unavailable.");
-      },
-    );
+    let mounted = true;
+    const refresh = () => {
+      void signedIn().then(
+        (value) => {
+          if (mounted) {
+            set(value);
+            report("");
+          }
+        },
+        () => {
+          if (mounted) report("Secure storage unavailable.");
+        },
+      );
+    };
+    const off = onSessionChange(refresh);
     const sub = AppState.addEventListener("change", (state) => {
-      if (state !== "active") setCode("");
+      if (state === "active") refresh();
     });
+    refresh();
     return () => {
-      mounted.current = false;
+      mounted = false;
+      off();
       sub.remove();
     };
   }, []);
-  async function update(clear = false) {
+  async function toggle() {
     if (busy) return;
-    setBusy(true);
-    setStatus("");
+    wait(true);
+    report("");
     try {
-      if (clear) await clearWriteAccess();
-      else await saveWriteAccess(code.trim());
-      if (mounted.current) {
-        setConfigured(!clear);
-        setCode("");
-        setStatus(
-          clear ? "Access code removed." : "Access code saved on this device.",
-        );
-      }
+      if (connected) {
+        await logout();
+        report("Signed out of Write Assist.");
+      } else await login();
     } catch {
-      if (mounted.current) setStatus("Could not update secure storage.");
+      report(
+        connected
+          ? "Could not confirm server revocation. Check your connection."
+          : "Could not open Google sign-in. Check this build and try again.",
+      );
     } finally {
-      if (mounted.current) setBusy(false);
+      wait(false);
     }
   }
   return (
-    <>
-      <Type kind="label">
-        Private access · {configured ? "Code saved" : "Not configured"}
-      </Type>
-      <Field
-        label="Private access code"
-        value={code}
-        onChangeText={setCode}
-        secureTextEntry
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="off"
-        maxLength={64}
-        editable={!busy}
-        placeholder="64-character access code"
-      />
+    <View accessibilityLiveRegion="polite" style={{ gap: 8 }}>
       <Type kind="small" tone="sub">
-        Use the code you configured on the server, not your Gemini key. It stays
-        in secure storage on this device and is not backed up.
+        {connected
+          ? "Google connected · Write Assist only"
+          : "Google is optional. All offline tools work without signing in."}
       </Type>
       <Button
-        quiet
-        label="Save access code"
-        disabled={busy || !validAccessCode(code.trim())}
-        onPress={() => void update()}
+        quiet={!!connected}
+        label={
+          busy
+            ? "Please wait…"
+            : connected
+              ? "Sign out of Write Assist"
+              : "Continue with Google"
+        }
+        disabled={busy || connected === null || (!endpoint && !connected)}
+        onPress={toggle}
       />
-      {configured && (
-        <Button
-          quiet
-          label="Remove access code"
-          disabled={busy}
-          onPress={() => void update(true)}
-        />
-      )}
-      {!!status && <Type tone="sub">{status}</Type>}
-    </>
+      {!!message && <Type tone="sub">{message}</Type>}
+    </View>
   );
 }
 export function Correspondence({

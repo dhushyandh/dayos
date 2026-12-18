@@ -407,6 +407,7 @@ function PageScreen({ active, menu }: { active: boolean; menu?: ReactNode }) {
             mode === "Storage" ||
             mode === "Help" ||
             mode === "About" ||
+            mode === "App updates" ||
             mode === "General" ? (
             <Settings
               key={mode === "Profile" ? JSON.stringify([p.name, active]) : mode}

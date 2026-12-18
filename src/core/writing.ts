@@ -1,9 +1,6 @@
-import * as SecureStore from "expo-secure-store";
-import {
-  validAccessCode,
-  validRequest,
-  type WritingRequest,
-} from "../../backend/contract";
+import { access, endpoint, invalidate } from "./aiSession";
+import { validRequest, type WritingRequest } from "../../backend/contract";
+export { endpoint };
 export type Range = { start: number; end: number };
 export function editText(
   value: string,
@@ -19,35 +16,10 @@ export function editText(
     value.slice(0, mode === "Insert" ? end : start) + result + value.slice(end);
   return limit !== undefined && next.length > limit ? null : next;
 }
-export const endpoint = process.env.EXPO_PUBLIC_WRITE_URL;
-const accessKey = "dayos.write-access";
-const storageOptions = {
-  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-};
-export async function readWriteAccess(): Promise<string | null> {
-  if (!(await SecureStore.isAvailableAsync())) return null;
-  const value = await SecureStore.getItemAsync(accessKey, storageOptions);
-  return validAccessCode(value) ? value : null;
-}
-export async function saveWriteAccess(value: string) {
-  if (!validAccessCode(value) || !(await SecureStore.isAvailableAsync()))
-    throw new Error("Invalid access code or secure storage unavailable");
-  await SecureStore.setItemAsync(
-    accessKey,
-    value.toLowerCase(),
-    storageOptions,
-  );
-}
-export async function clearWriteAccess() {
-  if (!(await SecureStore.isAvailableAsync()))
-    throw new Error("Secure storage unavailable");
-  await SecureStore.deleteItemAsync(accessKey, storageOptions);
-}
 export const errors = {
   unavailable:
     "Write Assist isn’t configured on this build. You can keep writing offline.",
-  access:
-    "Add or update your private access code in More → General → Write Assist.",
+  access: "Continue with Google in More → General → Write Assist.",
   offline: "Unable to connect. Check your connection or continue offline.",
   limit: "Usage limit reached. Try again later.",
   invalid: "Enter 1–2,400 characters to send.",
@@ -58,14 +30,13 @@ export const errors = {
 export async function suggest(
   request: WritingRequest,
   signal: AbortSignal,
-  url = endpoint,
 ): Promise<{ text: string } | { error: string }> {
   if (!validRequest(request)) return { error: errors.invalid };
-  if (!url || !/^https:\/\/[a-z0-9.-]+\/api\/write$/i.test(url))
-    return { error: errors.unavailable };
+  const url = endpoint;
+  if (!url) return { error: errors.unavailable };
   const { text, language, tone, action, context } = request;
   try {
-    const code = await readWriteAccess();
+    const code = await access();
     if (signal.aborted || !code) return { error: errors.access };
     const res = await fetch(url, {
       method: "POST",
@@ -78,6 +49,7 @@ export async function suggest(
       signal,
       body: JSON.stringify({ text, language, tone, action, context }),
     });
+    if (res.status === 401 || res.status === 403) await invalidate(code);
     if (!res.ok)
       return {
         error:

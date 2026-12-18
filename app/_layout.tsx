@@ -1,3 +1,4 @@
+import { WritingPreferences } from "../src/shared/WriteAssist";
 import { Brand, Mark } from "../src/shared/Brand";
 import {
   policy,
@@ -221,7 +222,9 @@ function Home({
           restored,
         }}
       >
-        <Navigation start={preferences.start} />
+        <WritingPreferences.Provider value={preferences}>
+          <Navigation start={preferences.start} />
+        </WritingPreferences.Provider>
       </Session.Provider>
     </Theme>
   );

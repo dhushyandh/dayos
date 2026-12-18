@@ -1,3 +1,6 @@
+import { endpoint, errors as writingErrors } from "../core/writing";
+import { WritingField, WriteAccessSettings } from "../shared/WriteAssist";
+import { languages, tones } from "../../backend/contract";
 import {
   AlarmClock,
   Clock3,
@@ -40,11 +43,11 @@ import { useSession, useSheet } from "../core/session";
 import { currencies } from "../core/schema";
 import {
   FormGroup,
+  Dropdown as WritingDropdown,
   OptionRow,
   FieldLabel,
   Button,
   Type,
-  Field,
   Choices,
   Row,
   useColors,
@@ -212,7 +215,8 @@ function Personal({ dirty: dirtyRef }: { dirty: MutableRefObject<boolean> }) {
                 ["bio", "Bio", 280],
               ] as const
             ).map(([k, label, max]) => (
-              <Field
+              <WritingField
+                writing={k === "bio" ? "Bio" : undefined}
                 key={k}
                 icon={
                   {
@@ -264,7 +268,7 @@ function Personal({ dirty: dirtyRef }: { dirty: MutableRefObject<boolean> }) {
       )}
       {!!status && <Type tone="accent">{status}</Type>}
       <Type tone="sub">
-        Photo, contact details, bio, occupation and device preferences stay on
+        Photo, contact details, bio, occupation and preferences are stored on
         this installation. Portable backups include your display name only from
         this form.
       </Type>
@@ -301,6 +305,43 @@ export function Settings({
   if (group === "General")
     return (
       <>
+        <FormGroup>
+          <Type kind="section">Write Assist</Type>
+          <Type tone="sub">
+            Optional online suggestions by Google Gemini. Each time you send,
+            the text you review, writing task, field type, language and tone go
+            through the DayOS server to Google. Network providers also receive
+            connection information. Avoid sensitive content. Offline editing
+            always works.
+          </Type>
+          <Button
+            quiet
+            label={
+              d.writeEnabled ? "Disable Write Assist" : "Enable Write Assist"
+            }
+            onPress={() => apply({ writeEnabled: !d.writeEnabled })}
+          />
+          {d.writeEnabled && (
+            <>
+              {!endpoint && (
+                <Type tone="accent">{writingErrors.unavailable}</Type>
+              )}
+              <WriteAccessSettings />
+              <WritingDropdown
+                label="Preferred output language"
+                values={languages}
+                value={d.writeLanguage}
+                set={(writeLanguage) => apply({ writeLanguage })}
+              />
+              <WritingDropdown
+                label="Writing tone"
+                values={tones}
+                value={d.writeTone}
+                set={(writeTone) => apply({ writeTone })}
+              />
+            </>
+          )}
+        </FormGroup>
         <FormGroup>
           <Type kind="section">Region</Type>
           <FieldLabel>Language · English</FieldLabel>

@@ -1,3 +1,5 @@
+import { WritingPreferences } from "../src/shared/WriteAssist";
+import * as writing from "../src/core/writing";
 import { TaskForm } from "../src/features/tasks/Editor";
 import { Capture } from "../src/features/tasks/Capture";
 import { EventForm } from "../src/features/calendar/Calendar";
@@ -473,3 +475,39 @@ test.each([320, 360, 390, 430])(
     }
   },
 );
+test("note autosave sees only accepted output, never the request or preview", async () => {
+  const send = jest
+    .spyOn(writing, "suggest")
+    .mockResolvedValue({ text: "Reviewed passage" });
+  try {
+    useSheet.getState().editor("Note", "n");
+    await render(
+      <Session.Provider value={session}>
+        <WritingPreferences.Provider
+          value={{
+            writeEnabled: true,
+            writeLanguage: "English",
+            writeTone: "Natural",
+          }}
+        >
+          <NoteEditor dirty={{ current: false }} done={jest.fn()} />
+        </WritingPreferences.Provider>
+      </Session.Provider>,
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText("Note · Markdown"),
+      "Source",
+    );
+    const before = readNote(sql, "n");
+    await fireEvent.press(
+      screen.getByLabelText("Write Assist · Note · Markdown"),
+    );
+    await fireEvent.press(screen.getByText("Select whole field"));
+    await fireEvent.press(screen.getByText("Send to Gemini"));
+    expect(readNote(sql, "n")).toEqual(before);
+    await fireEvent.press(screen.getByText("Replace and save"));
+    expect(readNote(sql, "n")?.body).toBe("Reviewed passage");
+  } finally {
+    send.mockRestore();
+  }
+});

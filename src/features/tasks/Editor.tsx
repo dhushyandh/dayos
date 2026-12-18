@@ -1,3 +1,4 @@
+import { WritingField } from "../../shared/WriteAssist";
 import { Check, ListChecks, SquareCheck } from "lucide-react-native";
 import { saved } from "../../shared/feedback";
 import { local } from "../../core/local";
@@ -335,7 +336,8 @@ export function TaskForm({ done }: { done: () => void }) {
   if (step)
     return (
       <>
-        <Field
+        <WritingField
+          writing="Task description"
           label="Description"
           multiline
           value={d.description}
@@ -585,7 +587,8 @@ export function ProjectForm({ done }: { done: () => void }) {
         value={d.name}
         onChangeText={(name) => change({ name })}
       />
-      <Field
+      <WritingField
+        writing="Project description"
         label="Description"
         multiline
         value={d.description}

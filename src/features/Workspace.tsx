@@ -1,3 +1,4 @@
+import { WritingField, Correspondence } from "../shared/WriteAssist";
 import { noteLabels } from "../core/notes";
 import { clockText } from "../core/appearance";
 import {
@@ -149,7 +150,8 @@ function ClientForm({ id }: { id?: string }) {
     <>
       {(["name", "business", "phone", "email", "notes"] as const).map(
         (k, i) => (
-          <Field
+          <WritingField
+            writing={k === "notes" ? "Client message" : undefined}
             key={k}
             label={["Client name", "Business", "Phone", "Email", "Notes"][i]!}
             value={d[k]}
@@ -158,6 +160,7 @@ function ClientForm({ id }: { id?: string }) {
           />
         ),
       )}
+      <Correspondence kind="Client message" />
       <Choices
         values={statuses}
         value={d.status}
@@ -235,7 +238,16 @@ function WorkForm({
   }
   function field(k: keyof Work, label: string, multiline = false) {
     return (
-      <Field
+      <WritingField
+        writing={
+          k === "remarks"
+            ? "Email"
+            : k === "description"
+              ? d.area === "Application"
+                ? "Career introduction"
+                : "Project description"
+              : undefined
+        }
         label={label}
         value={String(d[k])}
         multiline={multiline}
@@ -267,6 +279,8 @@ function WorkForm({
           {field("contact", "Contact information")}
           {field("salary", "Salary information")}
           {field("remarks", "Notes", true)}
+          <Correspondence kind="Career introduction" />
+          <Correspondence kind="Email" />
           {field("name", "Planner name (defaults to company and role)")}
         </>
       ) : (
@@ -292,6 +306,7 @@ function WorkForm({
               {field("quote", "Quoted amount · " + p.currency)}
               {field("start", "Start date (DD-MM-YYYY)")}
               {field("terms", "Payment terms", true)}
+              <Correspondence kind="Client message" />
               <Links
                 label="Link existing income, expenses or refunds"
                 rows={available(sql, id ?? "").map((t) => ({

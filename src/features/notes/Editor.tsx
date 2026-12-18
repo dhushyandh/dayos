@@ -1,3 +1,4 @@
+import { WritingField } from "../../shared/WriteAssist";
 import { saved } from "../../shared/feedback";
 import { useState, useRef, useEffect } from "react";
 import { View, Alert, AppState } from "react-native";
@@ -255,7 +256,9 @@ function NoteWriting({ dirty, done, initial }: Props & { initial: Note }) {
               ))}
             </Row>
           )}
-          <Field
+          <WritingField
+            writing="Note"
+            autosave
             label="Note · Markdown"
             multiline
             numberOfLines={9}
@@ -460,7 +463,9 @@ function Writing({ day, dirty, done }: Props & { day: string }) {
             <Markdown text={d[k]} change={(v) => change({ [k]: v })} />
           </View>
         ) : (
-          <Field
+          <WritingField
+            writing="Journal"
+            autosave
             key={k}
             label={prompts[k]}
             multiline

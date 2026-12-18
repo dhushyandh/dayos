@@ -640,3 +640,24 @@ test("dock respects prevented presses, routes by key and keeps quick capture acc
   await fireEvent.press(screen.getByLabelText("Quick add"));
   expect(useSheet.getState().mode).toBe("Choose");
 });
+
+test("writing consent starts off and stays local to the installation", () => {
+  const before = snapshotText(sql);
+  expect(local(sql)).toMatchObject({
+    writeEnabled: false,
+    writeLanguage: "English",
+    writeTone: "Natural",
+  });
+  saveLocal(sql, {
+    ...local(sql),
+    writeEnabled: true,
+    writeLanguage: "Tamil",
+    writeTone: "Friendly",
+  });
+  expect(local(sql)).toMatchObject({
+    writeEnabled: true,
+    writeLanguage: "Tamil",
+    writeTone: "Friendly",
+  });
+  expect(snapshotText(sql)).toBe(before);
+});

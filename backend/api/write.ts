@@ -30,7 +30,7 @@ const reply = (status: number, body: object) =>
 const fail = (status: number) =>
   reply(status, { error: status === 429 ? "limit" : "unavailable" });
 const endpoint =
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent";
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
 function payload(r: WritingRequest) {
   const tone = ["Professional", "Casual"].includes(r.action)
     ? r.action
@@ -141,9 +141,20 @@ export function handler(
         redirect: "error",
         signal: AbortSignal.timeout(18000),
       });
-      if (!response.ok) return fail(response.status === 429 ? 429 : 502);
+      if (!response.ok) {
+        // Numerical status only. Never log the response body, prompt, key, URL or exception.
+        console.warn("Write Assist: Gemini HTTP status", response.status);
+        return reply(response.status === 429 ? 429 : 502, {
+          error: response.status === 429 ? "limit" : "unavailable",
+          providerStatus: response.status,
+        });
+      }
       const candidate = (await response.json()).candidates?.[0];
       if (candidate?.finishReason !== "STOP") return fail(422);
+      if (!Array.isArray(candidate.content?.parts)) {
+        console.warn("Write Assist: missing provider content");
+        return fail(502);
+      }
       const text = candidate.content.parts
         .filter(
           (part: { thought?: boolean; text?: string }) =>
@@ -154,6 +165,9 @@ export function handler(
         .trim();
       return text && text.length <= 6000 ? reply(200, { text }) : fail(422);
     } catch {
+      console.warn(
+        "Write Assist: provider transport or response parsing failed",
+      );
       return fail(502);
     } finally {
       active--;

@@ -1,3 +1,9 @@
+# DayOS · Write Assist free-tier provider follow-up · December 18, 2026
+
+The private production route was enabled after the owner confirmed an unbilled Gemini project. An unauthenticated POST returned 401. The owner's authorized synthetic request returned 502 (upstream status was not exposed by the original service). Switched the backend to the documented Gemini 3.5 Flash-Lite model for lower-latency writing and added numerical upstream status diagnostics to authorized error responses and server logs. No raw provider errors, credentials, prompts or responses are logged. No mobile code, native dependencies, OTA settings or storage formats changed.
+
+Backend TypeScript and all seven isolated backend tests passed, including simulated upstream 400/401/403/404/429/500 and incomplete response handling. A real authenticated generation test and OTA/device checks remain pending. Provider availability depends on the owner's project/key and free-tier eligibility.
+
 # DayOS · Private Write Assist integration · December 18, 2026
 
 Integrated the existing AI branch against the OTA-enabled main checkpoint c5df99e. Preserved native dependencies and lockfile, app.json, eas.json, package/signing configuration, mobile layouts, biometric behavior, DB v10 and archive v9. Added a high-entropy personal access code in Android SecureStore, a constant-time server authorization check before provider calls, an explicit short-text Generate workflow and TS 6 test type configuration. The optional feature remains off by default.

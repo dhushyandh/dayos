@@ -1,6 +1,6 @@
 import type { BottomTabBarProps } from "expo-router/js-tabs";
 import { Animated, Pressable, View } from "react-native";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { selectionAsync } from "expo-haptics";
 import {
   CalendarDays,
@@ -45,8 +45,8 @@ function DockTab({
   onLongPress: () => void;
 }) {
   const c = useColors();
-  const pressScale = useRef(new Animated.Value(1)).current;
-  const activeAnim = useRef(new Animated.Value(selected ? 1 : 0)).current;
+  const [pressScale] = useState(() => new Animated.Value(1));
+  const [activeAnim] = useState(() => new Animated.Value(selected ? 1 : 0));
 
   useEffect(() => {
     const target = selected ? 1 : 0;
@@ -149,8 +149,8 @@ export function Dock({
     chooseOpen = useSheet((s) => s.mode === "Choose");
   const [width, set] = useState(0),
     [position] = useState(() => new Animated.Value(0)),
-    fabScale = useRef(new Animated.Value(1)).current,
-    fabSpin = useRef(new Animated.Value(chooseOpen ? 1 : 0)).current;
+    [fabScale] = useState(() => new Animated.Value(1)),
+    [fabSpin] = useState(() => new Animated.Value(chooseOpen ? 1 : 0));
   const unit = state.routes.length ? width / state.routes.length : 0;
 
   useEffect(() => {

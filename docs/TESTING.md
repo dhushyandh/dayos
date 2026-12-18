@@ -146,3 +146,17 @@ Physical acceptance is pending. Record phone model, Android version, installed A
 The DayOS Android layouts workflow builds an isolated ARM64 and x86_64 QA APK. Its second job installs the APK on an ephemeral API 35 emulator. scripts/android-layout.ts operates only on that disposable emulator. The layout checks use the accessibility hierarchy with screen-capture protection enabled. They exercise setup, navigation, account appearance and spending calendar controls at 320, 360, 390 and 430 dp with larger text.
 
 Also inspect real-device text wrapping, screen reader output, empty and crowded calendars, the tallest bars, swipe and arrow navigation, rotation, long account names, very large values, the balance eye and persisted colour selection. Check contrast in both themes, reduced motion and scrolling on budget hardware. Bounds and accessibility tests cannot establish pixel quality or frame rate.
+
+## Write Assist release checks
+
+Run `npm ci`, `npm run typecheck`, `npm run lint` and `npm test` from the app root. Run `npm ci && npm run typecheck && npm test` inside backend with Node 24. The two suites are intentionally separate. Isolated tests substitute the network boundary. They do not establish live Gemini quality or availability.
+
+Before enabling a deployment, complete the live checks in [backend/README.md](../backend/README.md) and the following on the signed Android build.
+
+1. Upgrade a disposable encrypted installation. Verify Write Assist starts off, missing/incorrect private access codes make no provider calls, removing the code keeps offline editing available, and all existing screens, financial balances, reminders and backup recovery still work in airplane mode. Confirm no writing traffic on startup, navigation, typing, selection, preview cancellation before submission or ordinary saves.
+2. At 320, 360, 390 and 430 dp, use large text, TalkBack, light and dark themes. Check sparkle labels, touch targets, dropdowns, selection handles, scrolling and the keyboard in every supported editor. Verify the unlocked journal only. Verify no text is accessible behind a lock.
+3. Select the middle of a passage with private markers on both sides. Verify the request contains the reviewed source and four metadata fields only. Confirm a linked meeting identifier never goes to the provider. Test English, Tamil and mixed-script output. Inspect the exact changes after Replace and Insert, including emoji and the 280-character bio limit.
+4. Cancel in flight, background, lock, disconnect and retry. Simulate timeouts, malformed output and quota exhaustion. Confirm no delayed result writes data. Confirm only explicit apply-and-save updates a note or journal. Verify changes stay local across restart and preferences do not enter backups.
+5. Examine the signed artifact, logs and network destinations without using live user data. Verify no provider key, direct Gemini calls or request-body logs. Confirm the kill switch, cross-instance throttling and project cost controls. Approval of the publisher privacy notice is still required.
+
+Native signing, device acceptance and the live provider checks are outstanding. The December 24 Android deadline takes priority over enabling this feature.

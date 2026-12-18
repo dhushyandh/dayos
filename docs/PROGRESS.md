@@ -1,3 +1,9 @@
+# DayOS · Private Write Assist integration · December 18, 2026
+
+Integrated the existing AI branch against the OTA-enabled main checkpoint c5df99e. Preserved native dependencies and lockfile, app.json, eas.json, package/signing configuration, mobile layouts, biometric behavior, DB v10 and archive v9. Added a high-entropy personal access code in Android SecureStore, a constant-time server authorization check before provider calls, an explicit short-text Generate workflow and TS 6 test type configuration. The optional feature remains off by default.
+
+Verified 193 mobile tests (16 suites), six backend tests, 78 targeted alternate-timezone tests, strict app and backend TypeScript, ESLint, release configuration, host SQLite and SQLCipher wrong-key/reopen, alignment fixtures, and Android Hermes export (7.5 MB bundle). Scanned the export for server key variable, provider hostname and provider key header; none found. Offline Expo dependency check reported up-to-date (offline check is limited). No live generation, OTA delivery, signed install or physical-device acceptance was performed. Production AI activation remains gated on code provisioning, edge/provider quotas and a synthetic live check. The API URL is public and may be set via the matching EAS Update environment; never include the access code in the bundle.
+
 # DayOS · Mobile finance and insights · December 18, 2026
 
 Main now includes the floating dock, circular actions, spend calendar, wallet cards, local preference colours and weekly insight cards. No schema, archive, signing or authentication changes.
@@ -12,6 +18,15 @@ On main, Settings → Privacy, onboarding and the lock screen now show the authe
 - Automated biometric tests use simulated native responses. Physical acceptance remains open for enrollment, enable, cancellation, disable, background lock, cold-start unlock, PIN fallback and a same-signer upgrade. Follow docs/TESTING.md before release.
 
 [GitHub Actions run 50269428872](https://github.com/dhushyandh/dayos/actions/runs/50269428872) built [DayOS-Biometric-QA](https://github.com/dhushyandh/dayos/actions/runs/50269428872/artifacts/17215996480) at d05ce2a for ARM phones after provisioning the required NDK and CMake. Artifact expires December 25. Package in.dayos.personal.biometricqa, version code 3, disposable QA signer. Signature, permissions, ZIP alignment and 30 native library alignment checks passed. Keep the original installation intact. APK SHA-256 after extraction is `3faa8e0e2e19516cb4daf7ce6d4976b4d5481f7b04555ea09053bd6f1b0f68ce`.
+
+# DayOS · Optional Write Assist · December 18, 2026
+
+The productivity candidate passed 159 tests, TypeScript, lint and storage checks. GitHub main fast-forwarded to f509879 without conflicts. The Write Assist branch feat/ai-write-assist starts at this checkpoint. Keep AI changes separate pending live and physical verification.
+
+- Added a Vercel-ready backend with a server-only Gemini Flash key, strict input allowlists, token and concurrency bounds, timeouts and per-instance limits. See [deployment safeguards](../backend/README.md) for the shared firewall and spending controls required before activation.
+- Added opt-in language and tone preferences under General, a selection-based sparkle control, explicit send and regeneration consent, and an editable request with preview and deliberate application. Supported areas include profile, notes, unlocked journal, tasks, projects, client messages and career correspondence. No migration, archive format change, cloud storage or registration was added.
+- Verified 172 mobile tests in 14 suites and five backend tests, strict TypeScript, ESLint, SQLite storage, host SQLCipher wrong-key refusal and reopen, release configuration, shell syntax, alignment fixtures and clean Android prebuild. React Native selection and consent tests used 320, 360, 390 and 430 dp at 140% font scale. Android Hermes export succeeded. A string scan of the exported files found no test secret, server key variable, Gemini host or provider key header. This check covers the JS export only.
+- Gemini and Vercel deployment remain unverified. The test suites isolate the provider transport. No API key or deployed endpoint was configured. Signed build preflight reported missing Android platform 37. No physical device was tested. [Device checks](TESTING.md#write-assist-release-checks) remain required. Preserve the December 24 release target and prioritize qualification of the offline main checkpoint.
 
 # DayOS · Day 4 productivity review · December 18, 2026
 

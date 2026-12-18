@@ -1,3 +1,4 @@
+import { languages, tones } from "../../backend/contract";
 import type { SQLiteDatabase as DB } from "expo-sqlite";
 import { z } from "zod";
 export const startup = [
@@ -19,6 +20,9 @@ export const logos = [
 ] as const;
 export type Logo = (typeof logos)[number];
 const format = z.object({
+  writeEnabled: z.boolean().default(false),
+  writeLanguage: z.enum(languages).default("English"),
+  writeTone: z.enum(tones).default("Natural"),
   logo: z.enum(logos).default("Daybreak"),
   email: z.string().trim().max(254).email().or(z.literal("")).default(""),
   phone: z

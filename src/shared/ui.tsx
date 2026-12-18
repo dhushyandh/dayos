@@ -698,6 +698,7 @@ export function Dropdown<T extends string>({
 }
 
 export function Field({
+  accessory,
   label,
   icon: Icon,
   emphasis = "normal",
@@ -707,6 +708,7 @@ export function Field({
   onBlur,
   ...props
 }: TextInputProps & {
+  accessory?: ReactNode;
   label: string;
   icon?: LucideIcon;
   emphasis?: "normal" | "title" | "amount";
@@ -820,6 +822,7 @@ export function Field({
             style,
           ]}
         />
+        {accessory}
         {date && props.editable !== false && (
           <Pressable
             accessibilityRole="button"

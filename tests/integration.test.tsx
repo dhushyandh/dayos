@@ -509,3 +509,24 @@ test("expense category and payment pages retain the amount and save the selected
     ),
   ).toMatchObject({ amount: 1250, method: "Cash", category: "books" });
 });
+
+test("writing consent starts off and stays local to the installation", () => {
+  const before = snapshotText(sql);
+  expect(local(sql)).toMatchObject({
+    writeEnabled: false,
+    writeLanguage: "English",
+    writeTone: "Natural",
+  });
+  saveLocal(sql, {
+    ...local(sql),
+    writeEnabled: true,
+    writeLanguage: "Tamil",
+    writeTone: "Friendly",
+  });
+  expect(local(sql)).toMatchObject({
+    writeEnabled: true,
+    writeLanguage: "Tamil",
+    writeTone: "Friendly",
+  });
+  expect(snapshotText(sql)).toBe(before);
+});

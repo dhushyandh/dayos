@@ -120,3 +120,26 @@ test("blocked, truncated and upstream errors never echo prompts or keys", async 
     assert.doesNotMatch(await res.text(), /Private|secret/);
   }
 });
+test("concurrent requests cannot oversubscribe the provider slots", async () => {
+  let release!: (r: Response) => void;
+  const promise = new Promise<Response>((resolve) => {
+    release = resolve;
+  });
+  const run = handler(env, async () =>
+    promise.then((response) => response.clone()),
+  );
+  const requests = Array.from({ length: 4 }, (_, i) =>
+    run(req(input, "192.0.2." + (i + 1))),
+  );
+  await new Promise((resolve) => setImmediate(resolve));
+  try {
+    assert.equal((await run(req(input, "192.0.2.8"))).status, 429);
+  } finally {
+    release(await good());
+  }
+  assert.deepEqual(
+    (await Promise.all(requests)).map((r) => r.status),
+    [200, 200, 200, 200],
+  );
+  assert.equal((await run(req())).status, 200);
+});

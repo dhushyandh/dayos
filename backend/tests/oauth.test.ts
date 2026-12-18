@@ -94,51 +94,78 @@ test("server sessions survive handler changes, expire, rotate once and revoke", 
   now = latest.until;
   assert.equal(await make().rotate(latest.refresh, false), null);
 });
-test("browser binding, consumed state, device proof and one-time ticket", async () => {
-  const store = storage(),
-    proof = hash(random()),
-    headers = { "x-vercel-forwarded-for": "192.0.2.3" };
-  let nonce = "";
-  const run = auth(env, store, async () => ({ ...identity, nonce }));
-  const route = "https://example.org/api/auth/";
-  const start = await run(
-    new Request(route + "google/start?challenge=" + hash(proof), { headers }),
+for (const welcome of [true, false])
+  test(
+    "bound one-time exchange and minimal profile scope, welcome=" + welcome,
+    async () => {
+      const store = storage(),
+        proof = hash(random()),
+        headers = { "x-vercel-forwarded-for": "192.0.2.3" };
+      let nonce = "";
+      const run = auth(env, store, async () => ({
+        ...identity,
+        name: "Owner",
+        nonce,
+      }));
+      const route = "https://example.org/api/auth/";
+      const start = await run(
+        new Request(
+          route +
+            "google/start?challenge=" +
+            hash(proof) +
+            (welcome ? "&purpose=setup" : ""),
+          { headers },
+        ),
+      );
+      assert.equal(start.status, 302);
+      const params = new URL(start.headers.get("location")!).searchParams;
+      assert.equal(params.get("code_challenge_method"), "S256");
+      assert.equal(
+        params.get("scope"),
+        welcome ? "openid email profile" : "openid email",
+      );
+      nonce = params.get("nonce")!;
+      const cookie = start.headers.get("set-cookie")!.split(";")[0]!;
+      const callback = (cookie: string) =>
+        run(
+          new Request(
+            route + "google/callback?code=example&state=" + params.get("state"),
+            { headers: { ...headers, cookie } },
+          ),
+        );
+      assert.equal((await callback("")).status, 403);
+      const result = await callback(cookie);
+      assert.equal(result.status, 302);
+      assert.equal((await callback(cookie)).status, 403);
+      const ticket = new URL(result.headers.get("location")!).searchParams.get(
+        "ticket",
+      );
+      const exchange = (proof: string) =>
+        run(
+          new Request(route + "session", {
+            method: "POST",
+            headers: { ...headers, "content-type": "application/json" },
+            body: JSON.stringify({ action: "exchange", proof, ticket }),
+          }),
+        );
+      assert.equal((await exchange(hash("different"))).status, 401);
+      const reply = await exchange(proof);
+      assert.equal(reply.status, 200);
+      const resultBody = await reply.json();
+      assert.deepEqual(
+        resultBody.profile,
+        welcome ? { name: "Owner", email: identity.email } : undefined,
+      );
+      assert(await sessions(env, store).verify("Bearer " + resultBody.access));
+      assert(!result.headers.get("location")!.includes(identity.email));
+      const renewal = await sessions(env, store).rotate(
+        resultBody.refresh,
+        false,
+      );
+      assert(renewal && !("profile" in renewal));
+      assert.equal((await exchange(proof)).status, 401);
+    },
   );
-  assert.equal(start.status, 302);
-  const params = new URL(start.headers.get("location")!).searchParams;
-  assert.equal(params.get("code_challenge_method"), "S256");
-  nonce = params.get("nonce")!;
-  const cookie = start.headers.get("set-cookie")!.split(";")[0]!;
-  const callback = (cookie: string) =>
-    run(
-      new Request(
-        route + "google/callback?code=example&state=" + params.get("state"),
-        { headers: { ...headers, cookie } },
-      ),
-    );
-  assert.equal((await callback("")).status, 403);
-  const result = await callback(cookie);
-  assert.equal(result.status, 302);
-  assert.equal((await callback(cookie)).status, 403);
-  const ticket = new URL(result.headers.get("location")!).searchParams.get(
-    "ticket",
-  );
-  const exchange = (proof: string) =>
-    run(
-      new Request(route + "session", {
-        method: "POST",
-        headers: { ...headers, "content-type": "application/json" },
-        body: JSON.stringify({ action: "exchange", proof, ticket }),
-      }),
-    );
-  assert.equal((await exchange(hash("different"))).status, 401);
-  const reply = await exchange(proof);
-  assert.equal(reply.status, 200);
-  assert(
-    await sessions(env, store).verify("Bearer " + (await reply.json()).access),
-  );
-  assert.equal((await exchange(proof)).status, 401);
-});
 test("shared counter rejects attempts above the limit", async () => {
   const db = storage(),
     key = random();

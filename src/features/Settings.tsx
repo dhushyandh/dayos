@@ -324,12 +324,12 @@ export function Settings({
             }
             onPress={() => apply({ writeEnabled: !d.writeEnabled })}
           />
+          <WriteAccessSettings />
           {d.writeEnabled && (
             <>
               {!endpoint && (
                 <Type tone="accent">{writingErrors.unavailable}</Type>
               )}
-              <WriteAccessSettings />
               <WritingDropdown
                 label="Preferred output language"
                 values={languages}

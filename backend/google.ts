@@ -1,5 +1,11 @@
 import { read } from "./body.ts";
-import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
+import {
+  CompactEncrypt,
+  compactDecrypt,
+  createRemoteJWKSet,
+  jwtVerify,
+  type JWTPayload,
+} from "jose";
 import { createHash } from "node:crypto";
 import {
   random,
@@ -23,7 +29,7 @@ const headers = {
 };
 const fail = (status = 403) =>
   new Response(
-    "Unable to authorize Write Assist. Return to DayOS and try again.",
+    "Unable to authorize Google sign-in. Return to DayOS and try again.",
     { status, headers },
   );
 function redirect(location: string, cookie: string) {
@@ -51,7 +57,16 @@ export function allowed(p: JWTPayload, nonce: string, env: NodeJS.ProcessEnv) {
     (!p.azp || p.azp === env.GOOGLE_CLIENT_ID)
   );
 }
-async function google(code: string, verifier: string, env: NodeJS.ProcessEnv) {
+// The one-time ticket is never persisted in plaintext. Its random bytes seal
+// the optional profile handoff until the original device proves possession.
+const ticketKey = (ticket: string) => Buffer.from(ticket, "base64url");
+async function google(
+  code: string,
+  verifier: string,
+  env: NodeJS.ProcessEnv,
+  profile: boolean,
+  nonce: string,
+) {
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     redirect: "error",
@@ -66,8 +81,8 @@ async function google(code: string, verifier: string, env: NodeJS.ProcessEnv) {
     }),
   });
   if (!res.ok) throw Error("Authorization failed");
-  const { id_token } = await res.json();
-  return (
+  const { id_token, access_token } = await res.json();
+  const claims = (
     await jwtVerify(id_token, keys, {
       algorithms: ["RS256"],
       issuer: ["accounts.google.com", "https://accounts.google.com"],
@@ -76,6 +91,26 @@ async function google(code: string, verifier: string, env: NodeJS.ProcessEnv) {
       maxTokenAge: "10m",
     })
   ).payload;
+  if (profile && !claims.name && access_token && allowed(claims, nonce, env)) {
+    try {
+      const info = await fetch(
+        "https://openidconnect.googleapis.com/v1/userinfo",
+        {
+          headers: { Authorization: "Bearer " + access_token },
+          redirect: "error",
+          signal: AbortSignal.timeout(4000),
+        },
+      );
+      if (info.ok) {
+        const user = await info.json();
+        if (user.sub === claims.sub && typeof user.name === "string")
+          claims.name = user.name;
+      }
+    } catch {
+      /* Optional display name. The owner can enter one manually. */
+    }
+  }
+  return claims;
 }
 export function auth(
   env: NodeJS.ProcessEnv,
@@ -99,7 +134,8 @@ export function auth(
       if (!ip) return fail();
       if (!(await within(db, "auth:" + hash(ip), 60, 24))) return fail(429);
       if (pathname === "/api/auth/google/start" && req.method === "GET") {
-        const challenge = q.get("challenge");
+        const challenge = q.get("challenge"),
+          profile = q.get("purpose") === "setup";
         if (!challenge || !/^[a-f0-9]{64}$/.test(challenge)) return fail(400);
         const nonce = random(),
           state = random(),
@@ -108,13 +144,13 @@ export function auth(
         await db(
           "SET",
           "dayos:oauth:" + hash(state + cookie),
-          JSON.stringify({ nonce, challenge, verifier }),
+          JSON.stringify({ nonce, challenge, verifier, profile }),
           "EX",
           300,
         );
         const params = new URLSearchParams({
           client_id: env.GOOGLE_CLIENT_ID,
-          scope: "openid email",
+          scope: profile ? "openid email profile" : "openid email",
           redirect_uri: callback,
           response_type: "code",
           state,
@@ -140,14 +176,31 @@ export function auth(
         const raw = await db("GETDEL", "dayos:oauth:" + hash(state + cookie));
         if (typeof raw !== "string" || !code || code.length > 4096)
           return fail();
-        const { nonce, challenge, verifier } = JSON.parse(raw);
-        const claims = await exchange(code, verifier, env);
+        const { nonce, challenge, verifier, profile } = JSON.parse(raw);
+        const claims = await exchange(code, verifier, env, profile, nonce);
         if (!allowed(claims, nonce, env)) return fail();
         const ticket = random();
+        const handoff = {
+          owner: owner(env),
+          profile: profile
+            ? {
+                name:
+                  typeof claims.name === "string"
+                    ? claims.name.trim().slice(0, 48)
+                    : "",
+                email: claims.email,
+              }
+            : undefined,
+        };
+        const sealed = await new CompactEncrypt(
+          new TextEncoder().encode(JSON.stringify(handoff)),
+        )
+          .setProtectedHeader({ alg: "dir", enc: "A256GCM" })
+          .encrypt(ticketKey(ticket));
         await db(
           "SET",
           "dayos:ticket:" + hash(ticket + challenge),
-          owner(env),
+          sealed,
           "EX",
           90,
         );
@@ -176,8 +229,21 @@ export function auth(
           "GETDEL",
           "dayos:ticket:" + hash(body.ticket + hash(body.proof)),
         );
-        if (approved !== owner(env)) return fail(401);
-        return Response.json(await session.issue(), { headers });
+        if (typeof approved !== "string") return fail(401);
+        const { plaintext } = await compactDecrypt(
+          approved,
+          ticketKey(body.ticket),
+          {
+            keyManagementAlgorithms: ["dir"],
+            contentEncryptionAlgorithms: ["A256GCM"],
+          },
+        );
+        const handoff = JSON.parse(new TextDecoder().decode(plaintext));
+        if (handoff.owner !== owner(env)) return fail(401);
+        return Response.json(
+          { ...(await session.issue()), profile: handoff.profile },
+          { headers },
+        );
       }
       if (
         (body?.action === "refresh" || body?.action === "logout") &&

@@ -1,3 +1,9 @@
+# DayOS · Welcome sign-in candidate · December 18, 2026
+
+One optional Continue with Google action preserves the original setup and restore paths. A proof-bound, encrypted, one-time handoff prefills editable details. Settings connects the owner independently of the Write Assist toggle without changing local profile data. SQLCipher schema, portable archive, biometric controls and OTA configuration are unchanged.
+
+Local verification passed with 209 mobile tests, 14 backend tests, six OAuth tests against disposable Redis, app and backend TypeScript, lint, storage, host SQLCipher and release configuration checks. Welcome was rendered via React Native Web. Google OAuth and Redis configuration, live sign-in, live generation, physical Android acceptance and final CI verification remain pending. No release published.
+
 # DayOS · Google authorization and OTA diagnostics candidate · December 18, 2026
 
 Based on b781f3b2. The candidate replaces manual codes with owner-only Google login for optional Write Assist. It adds SecureStore sessions, server revocation, shared Redis quotas and More → App updates. No change to app.json, SQLite schema, PIN, biometrics or backup format.

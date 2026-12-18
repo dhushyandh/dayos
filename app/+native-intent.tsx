@@ -13,13 +13,12 @@ export function redirectSystemPath({
   // Never put the short-lived ticket in router history. Root still enforces app lock.
   void finishLogin(ticket)
     .catch(() => false)
-    .then((ok) =>
-      Alert.alert(
-        "Write Assist",
-        ok
-          ? "Google sign-in complete."
-          : "Sign-in expired or unavailable. Try again in General.",
-      ),
-    );
+    .then((ok) => {
+      if (!ok)
+        Alert.alert(
+          "Google sign-in",
+          "Sign-in expired or unavailable. Please try again.",
+        );
+    });
   return "/";
 }

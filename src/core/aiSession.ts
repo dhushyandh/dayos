@@ -84,12 +84,27 @@ async function request(body: Record<string, string>) {
     if (body.action === "logout") return null;
     const session = await response.json();
     if (!valid(session)) throw Error("Invalid session");
-    return session as Session;
+    return session as Session & { profile?: Prefill };
   } finally {
     clearTimeout(timer);
   }
 }
-export async function login() {
+type Prefill = { name: string; email: string };
+// A cold-start callback may arrive before SQLCipher opens and Setup mounts.
+let pending: Prefill | undefined;
+let receiver: ((profile: Prefill) => void) | undefined;
+export function onWelcomeLogin(fn: (profile: Prefill) => void) {
+  receiver = fn;
+  if (pending) {
+    const value = pending;
+    pending = undefined;
+    fn(value);
+  }
+  return () => {
+    if (receiver === fn) receiver = undefined;
+  };
+}
+export async function login(setup = false) {
   if (!endpoint || !(await SecureStore.isAvailableAsync()))
     throw Error("Unavailable");
   const proof = Array.from(await Crypto.getRandomBytesAsync(32), (n) =>
@@ -101,11 +116,14 @@ export async function login() {
   );
   await SecureStore.setItemAsync(
     proofKey,
-    JSON.stringify({ proof, until: Date.now() + 390000 }),
+    JSON.stringify({ proof, setup, until: Date.now() + 390000 }),
     opts,
   );
   await Linking.openURL(
-    origin + "/api/auth/google/start?challenge=" + challenge,
+    origin +
+      "/api/auth/google/start?challenge=" +
+      challenge +
+      (setup ? "&purpose=setup" : ""),
   );
 }
 export function finishLogin(ticket: string) {
@@ -113,12 +131,25 @@ export function finishLogin(ticket: string) {
     if (!endpoint || !/^[-\w]{43}$/.test(ticket)) return false;
     const value = await SecureStore.getItemAsync(proofKey, opts);
     if (!value) return false;
-    const { proof, until } = JSON.parse(value);
+    const { proof, until, setup } = JSON.parse(value);
     if (until <= Date.now()) return false;
     const session = await request({ action: "exchange", ticket, proof });
     if (!session) return false;
     await SecureStore.deleteItemAsync(proofKey, opts);
-    await save(session);
+    const { access, refresh, expires, until: deadline, profile } = session;
+    await save({ access, refresh, expires, until: deadline });
+    if (
+      setup &&
+      typeof profile?.name === "string" &&
+      typeof profile.email === "string"
+    ) {
+      const value = {
+        name: profile.name.slice(0, 48),
+        email: profile.email.slice(0, 254),
+      };
+      if (receiver) receiver(value);
+      else pending = value;
+    }
     return true;
   });
 }
@@ -141,6 +172,7 @@ export function logout() {
   return serial(async () => {
     const session = await read();
     await SecureStore.deleteItemAsync(proofKey, opts);
+    pending = undefined;
     await save(null);
     if (session) await request({ action: "logout", refresh: session.refresh });
   });

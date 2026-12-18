@@ -69,3 +69,29 @@ test("legacy codes, expired sessions and unrequested callbacks never leave the d
   expect(await api.finishLogin("a".repeat(43))).toBe(false);
   expect(post).not.toHaveBeenCalled();
 });
+test.each([true, false])(
+  "only a welcome login delivers prefill once after a cold return (welcome %s)",
+  async (setup) => {
+    const profile = { name: "Test", email: "test@example.org" };
+    mockStore.set(
+      "dayos.ai.pending",
+      JSON.stringify({
+        setup,
+        proof: "e".repeat(64),
+        until: Date.now() + 60000,
+      }),
+    );
+    post.mockResolvedValue({
+      ok: true,
+      json: async () => ({ ...next, profile }),
+    });
+    expect(await api.finishLogin("t".repeat(43))).toBe(true);
+    expect(await api.finishLogin("t".repeat(43))).toBe(false);
+    expect(JSON.parse(mockStore.get(key)!)).toEqual(next);
+    const fn = jest.fn();
+    api.onWelcomeLogin(fn)();
+    api.onWelcomeLogin(fn)();
+    expect(fn).toHaveBeenCalledTimes(setup ? 1 : 0);
+    if (setup) expect(fn).toHaveBeenCalledWith(profile);
+  },
+);

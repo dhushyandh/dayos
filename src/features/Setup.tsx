@@ -1,5 +1,7 @@
 import { InputError } from "../core/ledger";
-import { useState } from "react";
+import { login, onWelcomeLogin } from "../core/aiSession";
+import { validProfileEmail } from "../core/local";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Brand, brand } from "../shared/Brand";
@@ -125,9 +127,38 @@ export function Setup({
     warn("");
     go(n);
   }
+  const [email, setEmail] = useState<string>();
+  useEffect(
+    () =>
+      onWelcomeLogin((info) => {
+        if (step !== 0 || restoreOpen) return;
+        setValue("name", info.name);
+        setEmail(info.email);
+        warn("");
+        go(1);
+      }),
+    [step, restoreOpen, setValue],
+  );
+  async function connect() {
+    wait(true);
+    warn("");
+    try {
+      await login(true);
+    } catch {
+      warn(
+        "Could not start Google sign-in. Check your connection and try again.",
+      );
+    } finally {
+      wait(false);
+    }
+  }
   function save(a?: AccountInput) {
     try {
-      finish(initialize(connection, p, a));
+      finish(
+        email
+          ? initialize(connection, p, a, email.trim())
+          : initialize(connection, p, a),
+      );
     } catch {
       warn("Setup could not be saved. Try again.");
     }
@@ -178,7 +209,14 @@ export function Setup({
             <View style={{ flex: 1 }} />
             <Button
               label={"Set up " + brand.name + "  →"}
+              disabled={busy}
               onPress={() => next(1)}
+            />
+            <Button
+              quiet
+              label={busy ? "Opening Google…" : "Continue with Google"}
+              disabled={busy || restoreOpen}
+              onPress={connect}
             />
             {restore && (
               <Button
@@ -211,6 +249,17 @@ export function Setup({
                 />
               )}
             />
+            {email !== undefined && (
+              <Field
+                label="Email"
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                maxLength={254}
+              />
+            )}
             <Type kind="label">Currency</Type>
             <Choices
               values={currencies}
@@ -292,7 +341,9 @@ export function Setup({
             onPress={() =>
               step === 1 && !p.name.trim()
                 ? warn("Enter your display name.")
-                : next(step + 1)
+                : step === 1 && email !== undefined && !validProfileEmail(email)
+                  ? warn("Enter a valid email or leave it blank.")
+                  : next(step + 1)
             }
           />
         )}

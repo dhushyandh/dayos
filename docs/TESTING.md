@@ -168,3 +168,9 @@ Native signing, device acceptance and the live provider checks are outstanding. 
 3. Open online, wait for download, fully close and reopen. Check filtered Expo Updates logs for selection, rejection or emergency fallback without sharing tokens. A download alone does not establish a successful launch. General renders Write Assist even without a configured endpoint in b781f3b2. Missing UI alone cannot diagnose the cause.
 4. On a candidate with More → App updates compare the running ID with the platform ID. Check offline retry, progress, deferred restart, confirmed restart, history across rollbacks, and cold launch in airplane mode. History starts with this feature and records up to eight transitions. Check large fonts and both themes at 320, 360, 390 and 430 dp.
 5. Exercise Google return both warm and after process death, app lock, biometric and PIN fallback, sign-out, cancellation, expired and revoked sessions. Verify balances, reminders, offline editing and encrypted reopen. Never clear storage or uninstall the original app.
+
+## Welcome sign-in acceptance
+
+- On a fresh test installation verify the original setup and restore paths and the single new Continue with Google action in light and dark themes. Cancel Google and verify both original paths still work.
+- With the allowed Google account, return warm and after Android process death. Verify the existing first profile step opens once, both fields are editable and an invalid email cannot advance. Change both, complete onboarding offline and reopen. Verify the local changes persist, AI stays off, and the signed-in identity remains independent.
+- On an existing locked installation, connect from More → General with suggestions disabled. Verify no setup, profile change or bypass of PIN or biometric protection. Test logout, revoked sessions, expired sessions, airplane mode and reconnect. Check that no credentials appear in portable backups or diagnostic logs.

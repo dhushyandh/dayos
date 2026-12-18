@@ -1,3 +1,4 @@
+import { local, saveLocal } from "./local";
 import { balances, checkName } from "./ledger";
 import * as Secure from "expo-secure-store";
 import * as Crypto from "expo-crypto";
@@ -93,10 +94,12 @@ export function initialize(
   c: Connection,
   profile: Profile,
   initial?: AccountInput,
+  email?: string,
 ) {
   const owner = { ...stamp(), ...setup.parse(profile) };
   c.sql.withTransactionSync(() => {
     c.db.insert(profiles).values(owner).run();
+    if (email) saveLocal(c.sql, { ...local(c.sql), email });
     if (initial) addAccount(c, owner, initial);
   });
   return owner;

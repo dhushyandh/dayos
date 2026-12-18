@@ -401,7 +401,7 @@ export function WriteAccessSettings() {
     <View accessibilityLiveRegion="polite" style={{ gap: 8 }}>
       <Type kind="small" tone="sub">
         {connected
-          ? "Google connected · Write Assist only"
+          ? "Google connected · Private records stay on this device"
           : "Google is optional. All offline tools work without signing in."}
       </Type>
       <Button
@@ -410,7 +410,7 @@ export function WriteAccessSettings() {
           busy
             ? "Please wait…"
             : connected
-              ? "Sign out of Write Assist"
+              ? "Sign out of Google in DayOS"
               : "Continue with Google"
         }
         disabled={busy || connected === null || (!endpoint && !connected)}

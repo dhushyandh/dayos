@@ -268,7 +268,33 @@ export function logHabit(
       );
   });
 }
+// Use the rule in effect on the selected date. A recorded target always
+// wins, even if a later edit changed today's schedule.
+export function habitDay(sql: DB, day: string) {
+  const rows = sql.getAllSync<Habit & { amount: number; dayTarget: number }>(
+    `
+    SELECT h.*, COALESCE(l.amount,0) AS amount,
+      COALESCE(l.target,CASE WHEN r.mask & ? THEN r.target ELSE 0 END) AS dayTarget
+    FROM habits h
+    LEFT JOIN habit_logs l ON l.habit=h.id AND l.day=?
+    LEFT JOIN habit_rules r ON r.habit=h.id AND r.day=(
+      SELECT max(day) FROM habit_rules WHERE habit=h.id AND day<=?
+    )
+    ORDER BY h.created,h.id`,
+    1 << weekday(day),
+    day,
+    day,
+  );
+  return rows.map(({ amount, dayTarget: target, ...habit }) => ({
+    habit,
+    day,
+    amount,
+    target,
+    done: target > 0 && amount >= target,
+  }));
+}
 export function scheduled(sql: DB, from: string, to: string) {
+  if (from === to) return habitDay(sql, from).filter((r) => r.target);
   return habits(sql).flatMap((h) =>
     timeline(sql, h.id)
       .range(from, to)

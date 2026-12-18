@@ -717,7 +717,10 @@ export function Tile({
           () => show("Schedule"),
           "View All",
         )}
-        {!events.length && empty("+ Schedule an event", () => show("Event"))}
+        {!events.length &&
+          empty("+ Schedule an event", () =>
+            editor("Event", undefined, undefined, day),
+          )}
         {events.slice(0, 2).map((e, i) => (
           <Pressable
             key={e.id}
@@ -810,11 +813,15 @@ export function Tile({
           </Pressable>
         )}
         {!rows.length &&
-          empty("+ Add a task", () =>
-            editor("Task", undefined, undefined, day),
-          )}
+          (planner ? (
+            <Label color={c.sub}>No tasks due.</Label>
+          ) : (
+            empty("+ Add a task", () =>
+              editor("Task", undefined, undefined, day),
+            )
+          ))}
         <View>
-          {rows.slice(0, planner ? rows.length : 3).map((t, i) => (
+          {rows.slice(0, planner ? 5 : 3).map((t, i) => (
             <View key={t.id} style={row}>
               <Pressable
                 accessibilityRole="checkbox"
@@ -826,9 +833,8 @@ export function Tile({
                   )
                 }
                 style={{
-                  ...row,
-                  gap: 7,
-                  flex: 1,
+                  ...center,
+                  width: 44,
                   minHeight: 44,
                   paddingVertical: 4,
                   borderColor: c.line,
@@ -850,10 +856,22 @@ export function Tile({
                     <Check size={13} color={c.paper} strokeWidth={3} />
                   )}
                 </View>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={"Open " + t.title}
+                onPress={() => editor("Task details", t.id)}
+                style={{
+                  flex: 1,
+                  minHeight: 44,
+                  justifyContent: "center",
+                  borderColor: c.line,
+                  borderTopWidth: i ? 1 : 0,
+                }}
+              >
                 <Label
                   lines={2}
                   style={{
-                    flex: 1,
                     textDecorationLine: t.done ? "line-through" : "none",
                   }}
                   color={t.done ? c.sub : c.ink}
@@ -886,6 +904,11 @@ export function Tile({
             </View>
           ))}
         </View>
+        {rows.length > (planner ? 5 : 3) &&
+          empty(
+            "View all " + rows.length + " tasks ›",
+            viewAll ?? (() => show("Today’s tasks")),
+          )}
       </>
     );
   }
@@ -905,13 +928,8 @@ export function Tile({
         {goal ? (
           <Pressable
             accessibilityRole="button"
-            onPress={() =>
-              show(
-                goal.archived || goal.remaining <= 0n
-                  ? "Savings goals"
-                  : "Savings contribution",
-              )
-            }
+            accessibilityLabel={"Manage savings for " + goal.name}
+            onPress={() => editor("Goal details", goal.id)}
             style={{ ...row, gap: 8, minHeight: 56 }}
           >
             {wide && (
@@ -977,47 +995,84 @@ export function Tile({
               }[h.icon],
               color = [c.sage, c.lavender, c.accent][i] ?? c.sage;
             return (
-              <Pressable
+              <View
                 key={h.id}
-                accessibilityRole="button"
-                accessibilityLabel={h.name + ", " + amount + " of " + target}
-                onPress={() =>
-                  run(() =>
-                    logHabit(sql, h.id, day, day, done ? "undo" : "add"),
-                  )
-                }
                 style={{
                   ...row,
                   flexGrow: 1,
-                  flexBasis: 90,
-                  gap: 4,
-                  minHeight: 44,
-                  padding: 6,
+                  flexBasis: 138,
+                  gap: 2,
+                  minHeight: 48,
+                  paddingLeft: 9,
                   borderRadius: 12,
                   backgroundColor: color + "17",
                 }}
               >
-                <Icon size={17} color={color} />
-                <Label lines={2} size={12} style={{ flex: 1 }}>
-                  {h.name}
-                </Label>
-                <View
-                  style={{
-                    ...center,
-                    width: 16,
-                    height: 16,
-                    borderRadius: 8,
-                    borderWidth: 1,
-                    borderColor: done ? c.sage : c.sub,
-                    backgroundColor: done ? c.sage : "transparent",
-                  }}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={"Open " + h.name}
+                  onPress={() => editor("Habits", h.id, undefined, day)}
+                  style={{ ...row, gap: 6, minHeight: 48, flex: 1 }}
                 >
-                  {done && <Check size={12} color={c.paper} />}
-                </View>
-              </Pressable>
+                  <Icon size={17} color={color} />
+                  <View style={{ flex: 1 }}>
+                    <Label lines={2} size={13} font="Bold">
+                      {h.name}
+                    </Label>
+                    {target > 1 && (
+                      <Label color={c.sub}>
+                        {amount} / {target}
+                      </Label>
+                    )}
+                  </View>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    (done ? "Undo " : "Log ") +
+                    h.name +
+                    ", " +
+                    amount +
+                    " of " +
+                    target
+                  }
+                  onPress={() =>
+                    run(() =>
+                      logHabit(
+                        sql,
+                        h.id,
+                        day,
+                        localDay(new Date()),
+                        done ? "undo" : "add",
+                      ),
+                    )
+                  }
+                  style={{ ...center, width: 44, minHeight: 48 }}
+                >
+                  <View
+                    style={{
+                      ...center,
+                      width: 16,
+                      height: 16,
+                      borderRadius: 8,
+                      borderWidth: 1,
+                      borderColor: done ? c.sage : c.sub,
+                      backgroundColor: done ? c.sage : "transparent",
+                    }}
+                  >
+                    {done ? (
+                      <Check size={12} color={c.paper} />
+                    ) : (
+                      <Plus size={12} color={color} />
+                    )}
+                  </View>
+                </Pressable>
+              </View>
             );
           })}
         </View>
+        {rows.length > 3 &&
+          empty("View all " + rows.length + " habits ›", () => show("Habits"))}
       </>
     );
   }

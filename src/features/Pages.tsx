@@ -2,6 +2,7 @@ import { avatar, local } from "../core/local";
 import { MobileHeader, Label, center, shadow, row } from "../shared/Mobile";
 import {
   Settings,
+  CloudDownload,
   Palette,
   Bell,
   ShieldCheck,
@@ -147,6 +148,12 @@ export function Today({ onMenu }: { onMenu?: () => void } = {}) {
 
 const settings = [
   ["General", "General", "Language, currency, date & time", Settings],
+  [
+    "App updates",
+    "App updates",
+    "Version, downloads and update history",
+    CloudDownload,
+  ],
   [
     "Appearance",
     "Appearance & dashboard",

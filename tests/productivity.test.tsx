@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from "expo-sqlite";
 import { migrations } from "../src/core/migrations";
 import {
   saveHabit,
+  habitDay,
   habits,
   blankHabit,
   logHabit,
@@ -407,4 +408,43 @@ test("large focus lists page results without hiding later search matches", async
   );
   expect(screen.getByText("Task · Review 24")).toBeTruthy();
   expect(screen.queryByText("Show more links")).toBeNull();
+});
+
+test("daily list matches history across logged targets, custom days and pauses", () => {
+  const id = saveHabit(sql, { ...reading, target: 3 }, day);
+  log(id, 0);
+  saveHabit(
+    sql,
+    { ...reading, target: 5, frequency: "Custom", weekdays: 8 },
+    day,
+    habits(sql)[0],
+  );
+  changeHabit(sql, habits(sql)[0]!, "Paused", plus(day, 3));
+  for (const offset of [-1, 0, 1, 2, 3, 9]) {
+    const date = plus(day, offset),
+      expected = timeline(sql, id).at(date);
+    expect(habitDay(sql, date)[0]).toMatchObject({
+      ...expected,
+      habit: { id },
+    });
+    expect(scheduled(sql, date, date)).toHaveLength(expected.target ? 1 : 0);
+  }
+});
+test("new weekly habit follows the Agenda start date", async () => {
+  await render(
+    <Session.Provider value={session}>
+      <HabitForm initialDay={day} done={jest.fn()} />
+    </Session.Provider>,
+  );
+  await fireEvent.changeText(
+    screen.getByLabelText("Habit name"),
+    "Weekly walk",
+  );
+  await fireEvent.press(screen.getByText("Weekly"));
+  await fireEvent.press(screen.getByText("Save habit"));
+  expect(habits(sql)[0]).toMatchObject({
+    start: day,
+    weekdays: 2,
+    frequency: "Weekly",
+  });
 });

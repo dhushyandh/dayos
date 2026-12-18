@@ -11,8 +11,9 @@ import {
 } from "../../core/local";
 import { useStyle, Button, Field, Type, Row, Choices } from "../../shared/ui";
 import { commitTime } from "../../core/timeInput";
-import { useState, useEffect } from "react";
-import { Alert, Linking, View, AppState } from "react-native";
+import { useNotificationAccess } from "../../shared/useNotificationAccess";
+import { useState } from "react";
+import { Alert, Linking, View } from "react-native";
 import * as N from "expo-notifications";
 import { useSession, useSheet, localDay } from "../../core/session";
 import {
@@ -50,18 +51,8 @@ export function Alerts({ settings = false }: { settings?: boolean }) {
   const [d, set] = useState(() => prefs(sql)),
     [section, select] = useState(settings ? "Settings" : "Upcoming"),
     [status, report] = useState(""),
-    [allowed, allow] = useState(false);
-  useEffect(() => {
-    const check = () =>
-      N.getPermissionsAsync()
-        .then((p) => allow(p.granted))
-        .catch(() => report("Check notification settings."));
-    void check();
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") void check();
-    });
-    return () => subscription.remove();
-  }, []);
+    access = useNotificationAccess(),
+    allowed = access === "granted";
   const optionsLocal = local(sql);
   function update(changes: Partial<Local>) {
     try {
@@ -99,19 +90,25 @@ export function Alerts({ settings = false }: { settings?: boolean }) {
         value={section}
         set={select}
       />
-      {!allowed && (
+      {!allowed && access !== "checking" && (
         <>
           <Type tone="sub">
-            Notifications are off. Your calendar still works offline.
+            {access === "unknown"
+              ? "Could not check notification access."
+              : "Notifications are off. Your calendar still works offline."}
           </Type>
           <Button
-            label="Allow notifications"
+            label={
+              access === "blocked"
+                ? "Open Android settings"
+                : "Allow notifications"
+            }
             onPress={async () => {
               try {
-                const ok = await reminders();
-                allow(ok);
+                if (access === "blocked") return await Linking.openSettings();
+                report("");
+                await reminders();
                 refresh();
-                if (!ok) report("Allow notifications in Android settings.");
               } catch {
                 report("Permission check failed.");
               }
@@ -123,7 +120,14 @@ export function Alerts({ settings = false }: { settings?: boolean }) {
       {section === "Settings" ? (
         <>
           <Type kind="section">Delivery</Type>
-          <Type>Android permission · {allowed ? "Allowed" : "Off"}</Type>
+          <Type>
+            Android permission ·{" "}
+            {allowed
+              ? "Allowed for all features"
+              : access === "checking"
+                ? "Checking…"
+                : "Off"}
+          </Type>
           <Button
             label={
               optionsLocal.alerts ? "Pause all alerts" : "Resume all alerts"

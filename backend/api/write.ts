@@ -1,10 +1,8 @@
+import { read } from "../body.ts";
+import { sessions, redis, within } from "../session.ts";
 import { isIP } from "node:net";
-import { createHash, timingSafeEqual } from "node:crypto";
-import {
-  validAccessCode,
-  validRequest,
-  type WritingRequest,
-} from "../contract.ts";
+import { createHash } from "node:crypto";
+import { validRequest, type WritingRequest } from "../contract.ts";
 
 const instructions: Record<WritingRequest["action"], string> = {
   Generate: "Draft from the supplied keywords. Never invent personal facts.",
@@ -47,29 +45,19 @@ function payload(r: WritingRequest) {
     generationConfig: { candidateCount: 1, maxOutputTokens: 768 },
   };
 }
-async function read(req: Request) {
-  const reader = req.body?.getReader();
-  if (!reader) return null;
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  let bytes = 0,
-    raw = "";
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    bytes += value.byteLength;
-    if (bytes > 16000) {
-      await reader.cancel();
-      return null;
-    }
-    raw += decoder.decode(value, { stream: true });
-  }
-  return JSON.parse(raw + decoder.decode()) as unknown;
+function guard(env: NodeJS.ProcessEnv) {
+  const db = redis(env);
+  return {
+    verify: sessions(env, db).verify,
+    reserve: (day: number, limit: number) =>
+      within(db, "gemini:" + day, 172800, limit),
+  };
 }
-// Warm-instance backstop only. Require edge and project limits before enabling.
 export function handler(
   env: NodeJS.ProcessEnv,
   send: typeof fetch = fetch,
   clock = Date.now,
+  security = guard(env),
 ) {
   const clients = new Map<string, number>();
   let minute = -1,
@@ -85,26 +73,21 @@ export function handler(
     )
       return fail(415);
     const key = env.GEMINI_API_KEY,
-      accessCode = env.WRITE_ACCESS_CODE,
       cap = Number(env.WRITE_DAILY_CAP);
     if (
       !key ||
-      !validAccessCode(accessCode) ||
       env.WRITE_ENABLED !== "true" ||
       !Number.isSafeInteger(cap) ||
       cap < 1 ||
       cap > 1000
     )
       return fail(503);
-    const supplied = req.headers.get("authorization")?.replace(/^Bearer /, "");
-    if (
-      !validAccessCode(supplied) ||
-      !timingSafeEqual(
-        Buffer.from(supplied, "hex"),
-        Buffer.from(accessCode, "hex"),
-      )
-    )
-      return fail(401);
+    try {
+      if (!(await security.verify(req.headers.get("authorization"))))
+        return fail(401);
+    } catch {
+      return fail(503);
+    }
     const ip = req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
     if (!ip || !isIP(ip)) return fail(403);
     const hash = createHash("sha256").update(ip).digest("hex");
@@ -125,7 +108,7 @@ export function handler(
     clients.set(hash, count + 1);
     let input: unknown;
     try {
-      input = await read(req);
+      input = await read(req, 16000);
     } catch {
       return fail(400);
     }
@@ -134,6 +117,11 @@ export function handler(
     calls++;
     active++;
     try {
+      try {
+        if (!(await security.reserve(d, cap))) return fail(429);
+      } catch {
+        return fail(503);
+      }
       const response = await send(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },

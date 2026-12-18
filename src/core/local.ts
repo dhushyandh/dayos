@@ -44,6 +44,8 @@ const format = z.object({
   muted: z.array(z.enum(scopes)).default([]),
   privateAlerts: z.boolean().default(false),
 });
+export const validProfileEmail = (value: string) =>
+  format.shape.email.safeParse(value).success;
 export type Local = z.infer<typeof format>;
 export function local(sql: DB) {
   const row = sql.getFirstSync<{ settings: string }>(

@@ -6,18 +6,16 @@ import {
   WriteAccessSettings,
 } from "../src/shared/WriteAssist";
 import * as writing from "../src/core/writing";
+import * as session from "../src/core/aiSession";
 jest.mock("expo-haptics", () => ({ selectionAsync: async () => {} }));
-let mockCode: string | null = "a".repeat(64);
-jest.mock("expo-secure-store", () => ({
-  isAvailableAsync: async () => true,
-  getItemAsync: async () => mockCode,
-  setItemAsync: async (_key: string, value: string) => {
-    mockCode = value;
-  },
-  deleteItemAsync: async () => {
-    mockCode = null;
-  },
-  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 6,
+jest.mock("../src/core/aiSession", () => ({
+  endpoint: "https://dayos-write-assist.vercel.app/api/write",
+  access: jest.fn(async () => "test-access"),
+  invalidate: jest.fn(),
+  signedIn: async () => false,
+  onSessionChange: () => () => {},
+  login: jest.fn(),
+  logout: jest.fn(),
 }));
 const prefs = {
   writeEnabled: true,
@@ -32,7 +30,7 @@ const request = {
   context: "Note",
   language: "Tamil",
 } as const;
-const url = "https://example.org/api/write";
+
 const signal = () => new AbortController().signal;
 const tap = (label: string) => fireEvent.press(screen.getByText(label));
 const open = () =>
@@ -53,7 +51,6 @@ function view(enabled = true, autosave = false) {
 afterEach(() => {
   jest.restoreAllMocks();
   change.mockClear();
-  mockCode = "a".repeat(64);
 });
 test("offline fields remain editable without AI, no background request", async () => {
   const send = jest.spyOn(writing, "suggest");
@@ -114,21 +111,20 @@ test("only allowlisted data crosses HTTPS and failures never echo provider respo
   const network = jest
     .spyOn(global, "fetch")
     .mockRejectedValueOnce(new Error("private"));
-  await writing.suggest(request, signal(), "http://example.org/api/write");
-  await writing.suggest({ ...request, text: " " }, signal(), url);
+
+  await writing.suggest({ ...request, text: " " }, signal());
   await writing.suggest(
     { ...request, extra: "record" } as typeof request,
     signal(),
-    url,
   );
   expect(network).not.toHaveBeenCalled();
-  expect(await writing.suggest(request, signal(), url)).toEqual({
+  expect(await writing.suggest(request, signal())).toEqual({
     error: writing.errors.offline,
   });
   expect(JSON.parse(String(network.mock.calls[0]?.[1]?.body))).toEqual(request);
   expect(
     new Headers(network.mock.calls[0]?.[1]?.headers).get("Authorization"),
-  ).toBe("Bearer " + mockCode);
+  ).toBe("Bearer test-access");
   for (const [status, error] of [
     [401, "access"],
     [429, "limit"],
@@ -136,7 +132,7 @@ test("only allowlisted data crosses HTTPS and failures never echo provider respo
     [500, "service"],
   ] as const) {
     network.mockResolvedValueOnce({ ok: false, status } as Response);
-    expect(await writing.suggest(request, signal(), url)).toEqual({
+    expect(await writing.suggest(request, signal())).toEqual({
       error: writing.errors[error],
     });
   }
@@ -192,23 +188,17 @@ test("usage limits leave the source untouched and allow cancellation", async () 
   expect(change).not.toHaveBeenCalled();
 });
 
-test("private code is required before an online request and can be securely saved or removed", async () => {
-  mockCode = null;
+test("Google sign-in is optional and unsigned prompts never reach the server", async () => {
+  jest.mocked(session.access).mockResolvedValueOnce(null);
   const network = jest.spyOn(global, "fetch");
-  expect(await writing.suggest(request, signal(), url)).toEqual({
+  expect(await writing.suggest(request, signal())).toEqual({
     error: writing.errors.access,
   });
   expect(network).not.toHaveBeenCalled();
   await render(<WriteAccessSettings />);
-  await fireEvent.changeText(
-    screen.getByLabelText("Private access code"),
-    "b".repeat(64),
-  );
-  await tap("Save access code");
-  expect(mockCode).toBe("b".repeat(64));
-  expect(screen.getByLabelText("Private access code").props.value).toBe("");
-  await tap("Remove access code");
-  expect(mockCode).toBeNull();
+  expect(screen.queryByLabelText("Private access code")).toBeNull();
+  await tap("Continue with Google");
+  expect(session.login).toHaveBeenCalledTimes(1);
 });
 test("selecting a short field explicitly prepares Generate from keywords without sending", async () => {
   const send = jest

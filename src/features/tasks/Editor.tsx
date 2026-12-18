@@ -389,34 +389,6 @@ export function TaskForm({ done }: { done: () => void }) {
           value={d.repeat}
           set={(repeat) => change({ repeat })}
         />
-        {d.remind ? (
-          <>
-            <Field
-              label="Due-day reminder · HH:MM"
-              value={d.remind}
-              onChangeText={(remind) => change({ remind })}
-            />
-            <Button
-              quiet
-              label="Remove reminder"
-              onPress={() => change({ remind: "" })}
-            />
-          </>
-        ) : (
-          <Button
-            quiet
-            label="Add reminder"
-            onPress={async () => {
-              try {
-                if (await reminders()) {
-                  change({ remind: "09:00" });
-                  return;
-                }
-              } catch {}
-              warn("Enable notifications in Android settings first.");
-            }}
-          />
-        )}
         <Type kind="section">Checklist</Type>
         {d.steps.map((s, i) => (
           <View key={s.id} style={{ gap: 4 }}>
@@ -511,6 +483,35 @@ export function TaskForm({ done }: { done: () => void }) {
           onChangeText={due}
           placeholder="No date"
         />
+        {d.remind ? (
+          <>
+            <Field
+              label="Due-day reminder · HH:MM"
+              value={d.remind}
+              onChangeText={(remind) => change({ remind })}
+            />
+            <Button
+              quiet
+              label="Remove reminder"
+              onPress={() => change({ remind: "" })}
+            />
+          </>
+        ) : (
+          <Button
+            quiet
+            label={d.due ? "Add reminder" : "Choose a date for a reminder"}
+            disabled={!d.due}
+            onPress={async () => {
+              try {
+                if (await reminders()) {
+                  change({ remind: "09:00" });
+                  return;
+                }
+              } catch {}
+              warn("Enable notifications in Android settings first.");
+            }}
+          />
+        )}
         <View style={{ gap: 9 }}>
           <FieldLabel>Priority</FieldLabel>
           <Choices

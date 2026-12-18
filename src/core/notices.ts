@@ -1,3 +1,4 @@
+import { withReminderQueue } from "./reminderQueue";
 import {
   AndroidImportance,
   AndroidNotificationVisibility,
@@ -371,21 +372,17 @@ export async function reconcile(
   }
   if (failed) throw new Error("Some reminders could not be scheduled.");
 }
-let chain = Promise.resolve();
 export function syncCalendar(sql: DB) {
-  chain = chain
-    .catch(() => {})
-    .then(async () => {
-      const allowed =
-        (await N.getPermissionsAsync()).granted && enabled(sql, "calendar");
-      await reconcile(
-        sql,
-        "calendar",
-        allowed ? calendarJobs(sql, Date.now()) : [],
-        allowed,
-      );
-    });
-  return chain;
+  return withReminderQueue(async () => {
+    const allowed =
+      (await N.getPermissionsAsync()).granted && enabled(sql, "calendar");
+    await reconcile(
+      sql,
+      "calendar",
+      allowed ? calendarJobs(sql, Date.now()) : [],
+      allowed,
+    );
+  });
 }
 let configured: Promise<void> | undefined;
 export function channels() {
@@ -458,19 +455,15 @@ export function routineJobs(sql: DB, now: number) {
   }
   return jobs.concat(reminders.sort((a, b) => a.fire - b.fire).slice(0, 48));
 }
-let routines = Promise.resolve();
 export function syncRoutines(sql: DB) {
-  routines = routines
-    .catch(() => {})
-    .then(async () => {
-      const allowed =
-        (await N.getPermissionsAsync()).granted && enabled(sql, "routine");
-      await reconcile(
-        sql,
-        "routine",
-        allowed ? routineJobs(sql, Date.now()) : [],
-        allowed,
-      );
-    });
-  return routines;
+  return withReminderQueue(async () => {
+    const allowed =
+      (await N.getPermissionsAsync()).granted && enabled(sql, "routine");
+    await reconcile(
+      sql,
+      "routine",
+      allowed ? routineJobs(sql, Date.now()) : [],
+      allowed,
+    );
+  });
 }

@@ -13,6 +13,7 @@ import { schedule, checklist, eventLength } from "../../core/dashboard";
 import { useSession, useSheet } from "../../core/session";
 import { plus } from "../../core/planning";
 import { useColors, useStyle } from "../../shared/ui";
+import { TodayHabits } from "../productivity/Habits";
 import { Tile } from "../Dashboard";
 import { Label, Card, row } from "../../shared/Mobile";
 
@@ -47,6 +48,7 @@ export function Agenda({
       ? "Today’s Plan"
       : format(day, { weekday: "short", day: "numeric", month: "short" });
   const count = events.filter((r) => r.kind === "Event").length;
+  const deadlines = events.length - count;
   return (
     <>
       <Card>
@@ -163,19 +165,28 @@ export function Agenda({
           <Label color={c.sub}>
             {tasks.length} {tasks.length === 1 ? "Task" : "Tasks"} · {count}{" "}
             {count === 1 ? "Event" : "Events"}
+            {deadlines
+              ? " · " +
+                deadlines +
+                (deadlines === 1 ? " deadline" : " deadlines")
+              : ""}
           </Label>
         </View>
-        {!events.length && (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => editor("Event", undefined, undefined, day)}
-            style={{ minHeight: 46, justifyContent: "center" }}
-          >
-            <Label color={c.accent} size={14}>
-              + Schedule an event
-            </Label>
-          </Pressable>
-        )}
+        <View style={{ ...row, flexWrap: "wrap", gap: 16 }}>
+          {(["Event", "Task", "Habit"] as const).map((mode) => (
+            <Pressable
+              key={mode}
+              accessibilityRole="button"
+              onPress={() => editor(mode, undefined, undefined, day)}
+              style={{ minHeight: 46, justifyContent: "center" }}
+            >
+              <Label color={c.accent} size={14}>
+                {"+ " + mode}
+              </Label>
+            </Pressable>
+          ))}
+        </View>
+        {!events.length && <Label color={c.sub}>No events scheduled.</Label>}
         {events.map((e, i) => {
           const color = [c.sage, c.clay, c.lavender][i % 3] ?? c.accent,
             Icon =
@@ -262,12 +273,15 @@ export function Agenda({
           name="Tasks"
           day={day}
           planner
-          viewAll={() => go(day === today ? "Tasks" : "Calendar")}
+          viewAll={() => editor("Today’s tasks", undefined, undefined, day)}
         />
       </Card>
-      <Card>
-        <Tile name="Reminders" day={today} viewAll={() => go("Alerts")} />
-      </Card>
+      <TodayHabits day={day} />
+      {day === today && (
+        <Card>
+          <Tile name="Reminders" day={today} viewAll={() => go("Alerts")} />
+        </Card>
+      )}
     </>
   );
 }

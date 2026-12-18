@@ -36,9 +36,6 @@ export const contexts = [
   "Email",
 ] as const;
 export const maxInput = 2400;
-// A randomly generated 256-bit hexadecimal credential, not a memorable PIN.
-export const validAccessCode = (value: unknown): value is string =>
-  typeof value === "string" && /^[0-9a-f]{64}$/i.test(value);
 export type WritingRequest = {
   text: string;
   action: (typeof actions)[number];

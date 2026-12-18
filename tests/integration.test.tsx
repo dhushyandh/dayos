@@ -1,3 +1,8 @@
+import { EventForm } from "../src/features/calendar/Calendar";
+import { Tile } from "../src/features/Dashboard";
+import { Agenda } from "../src/features/tasks/Agenda";
+import { GoalCard } from "../src/features/finance/Plans";
+import { blankHabit, saveHabit, timeline } from "../src/core/habits";
 import { Dock, tabs } from "../src/shared/Dock";
 import { SpendingCalendar } from "../src/features/finance/Activity";
 import { Theme } from "../src/shared/ui";
@@ -43,7 +48,7 @@ import {
   visible,
   backupDue,
 } from "../src/core/appearance";
-import { useSheet, Session } from "../src/core/session";
+import { useSheet, Session, localDay } from "../src/core/session";
 import { Personalize, Savings } from "../src/features/Personalize";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { search } from "../src/core/search";
@@ -53,6 +58,8 @@ jest.mock("expo-notifications", () => ({}));
 jest.mock("../src/core/device", () => ({
   verify: jest.fn(),
   reminders: jest.fn(),
+  notificationAccess: async () => "granted",
+  subscribeAccess: () => () => {},
 }));
 jest.mock("react-native-libsodium", () =>
   jest.requireActual("libsodium-wrappers-sumo"),
@@ -660,4 +667,94 @@ test("writing consent starts off and stays local to the installation", () => {
     writeTone: "Friendly",
   });
   expect(snapshotText(sql)).toBe(before);
+});
+test("agenda actions retain the selected day even when tasks already exist", async () => {
+  const day = "2026-12-15";
+  await render(
+    <Session.Provider value={value()}>
+      <Agenda day={day} today="2026-12-12" go={jest.fn()} select={jest.fn()} />
+    </Session.Provider>,
+  );
+  for (const [label, mode] of [
+    ["+ Event", "Event"],
+    ["+ Task", "Task"],
+    ["+ Habit", "Habit"],
+    ["View All", "Today’s tasks"],
+  ]) {
+    await fireEvent.press(screen.getByText(label!));
+    expect(useSheet.getState()).toMatchObject({ mode, initialDay: day });
+  }
+  expect(screen.queryByText("Reminders")).toBeNull();
+});
+test("task title inspects, checkbox completes, edit opens the same record", async () => {
+  const day = "2026-12-15";
+  await render(
+    <Session.Provider value={value()}>
+      <Tile name="Tasks" day={day} />
+    </Session.Provider>,
+  );
+  await fireEvent.press(screen.getByText("Call studio"));
+  expect(useSheet.getState()).toMatchObject({
+    mode: "Task details",
+    target: "t",
+  });
+  expect(checklist(sql, day).done).toBe(0);
+  await fireEvent.press(screen.getByLabelText("Edit Call studio"));
+  expect(useSheet.getState()).toMatchObject({ mode: "Task", target: "t" });
+  await fireEvent.press(screen.getByRole("checkbox", { name: "Call studio" }));
+  expect(checklist(sql, day).done).toBe(1);
+});
+test("the featured goal opens its own allocation, and shortcuts only prefill", async () => {
+  const day = "2026-12-15";
+  const session = value();
+  const view = await render(
+    <Session.Provider value={session}>
+      <Tile name="Savings" day={day} />
+    </Session.Provider>,
+  );
+  await fireEvent.press(screen.getByLabelText("Manage savings for Laptop"));
+  expect(useSheet.getState()).toMatchObject({
+    mode: "Goal details",
+    target: "g",
+  });
+  await view.rerender(
+    <Session.Provider value={session}>
+      <GoalCard open g={goals(sql, day)[0]!} />
+    </Session.Provider>,
+  );
+  await fireEvent.press(screen.getByText("Fill remaining"));
+  expect(goals(sql, day)[0]?.total).toBe(0);
+  await fireEvent.press(screen.getByText("Contribute"));
+  expect(goals(sql, day)[0]?.total).toBe(2000);
+});
+test("habit name opens history without logging and the plus records one unit", async () => {
+  const day = localDay(new Date()),
+    id = saveHabit(sql, { ...blankHabit(day), name: "Water", target: 3 }, day);
+  await render(
+    <Session.Provider value={value()}>
+      <Tile name="Habits" day={day} />
+    </Session.Provider>,
+  );
+  await fireEvent.press(screen.getByText("Water"));
+  expect(useSheet.getState()).toMatchObject({
+    mode: "Habits",
+    target: id,
+    initialDay: day,
+  });
+  expect(timeline(sql, id).at(day).amount).toBe(0);
+  await fireEvent.press(screen.getByLabelText("Log Water, 0 of 3"));
+  expect(timeline(sql, id).at(day).amount).toBe(1);
+});
+test("event reminders with app permission have no additional enable step", async () => {
+  useSheet.getState().show("Reminder");
+  await render(
+    <Session.Provider value={value()}>
+      <EventForm done={jest.fn()} />
+    </Session.Provider>,
+  );
+  expect(screen.getByText(/Reminders · At start/)).toBeTruthy();
+  expect(screen.queryByText("Allow notifications")).toBeNull();
+  await fireEvent.press(screen.getByText("Repeat, reminders & details"));
+  expect(screen.getByText("At start")).toBeTruthy();
+  expect(screen.queryByText("Allow notifications")).toBeNull();
 });

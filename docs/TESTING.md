@@ -153,10 +153,46 @@ Run `npm ci`, `npm run typecheck`, `npm run lint` and `npm test` from the app ro
 
 Before enabling a deployment, complete the live checks in [backend/README.md](../backend/README.md) and the following on the signed Android build.
 
-1. Upgrade a disposable encrypted installation. Verify Write Assist starts off, missing/incorrect private access codes make no provider calls, removing the code keeps offline editing available, and all existing screens, financial balances, reminders and backup recovery still work in airplane mode. Confirm no writing traffic on startup, navigation, typing, selection, preview cancellation before submission or ordinary saves.
+1. Upgrade a disposable encrypted installation. Verify Write Assist starts off, missing or revoked sessions and non-owner Google accounts make no provider calls, signing out keeps offline editing available, and all existing screens, financial balances, reminders and backup recovery still work in airplane mode. Confirm no writing traffic on startup, navigation, typing, selection, preview cancellation before submission or ordinary saves.
 2. At 320, 360, 390 and 430 dp, use large text, TalkBack, light and dark themes. Check sparkle labels, touch targets, dropdowns, selection handles, scrolling and the keyboard in every supported editor. Verify the unlocked journal only. Verify no text is accessible behind a lock.
 3. Select the middle of a passage with private markers on both sides. Verify the request contains the reviewed source and four metadata fields only. Confirm a linked meeting identifier never goes to the provider. Test English, Tamil and mixed-script output. Inspect the exact changes after Replace and Insert, including emoji and the 280-character bio limit.
 4. Cancel in flight, background, lock, disconnect and retry. Simulate timeouts, malformed output and quota exhaustion. Confirm no delayed result writes data. Confirm only explicit apply-and-save updates a note or journal. Verify changes stay local across restart and preferences do not enter backups.
 5. Examine the signed artifact, logs and network destinations without using live user data. Verify no provider key, direct Gemini calls or request-body logs. Confirm the kill switch, cross-instance throttling and project cost controls. Approval of the publisher privacy notice is still required.
 
 Native signing, device acceptance and the live provider checks are outstanding. The December 24 Android deadline takes priority over enabling this feature.
+
+## Android update diagnosis before publishing again
+
+1. Preserve the installed app and its data. From an authenticated EAS session inspect `eas build:view abe0c4fa-778c-49ca-8717-a08ccf3d9bf2` and `eas update:view 9e0c56b6-e67b-4937-8cae-92a954cf6b14`. Compare Android package in.dayos.personal, project, runtime 1.0.0, preview channel mapping and the individual Android update ID. The group ID is different. Inspect preview variable names and scopes privately. Leave shared account variables intact.
+2. With USB debugging authorized use `adb shell pm path in.dayos.personal`, pull only the installed base APK and inspect its manifest and resources using Android Studio APK Analyzer. Verify update enablement, URL, resolved runtime, launch check and expo-channel-name request header. A local prebuild alone doesn't establish the channel embedded by EAS. Missing native update support or incompatible native modules cannot be repaired by JS.
+3. Open online, wait for download, fully close and reopen. Check filtered Expo Updates logs for selection, rejection or emergency fallback without sharing tokens. A download alone does not establish a successful launch. General renders Write Assist even without a configured endpoint in b781f3b2. Missing UI alone cannot diagnose the cause.
+4. On a candidate with More → App updates compare the running ID with the platform ID. Check offline retry, progress, deferred restart, confirmed restart, history across rollbacks, and cold launch in airplane mode. History starts with this feature and records up to eight transitions. Check large fonts and both themes at 320, 360, 390 and 430 dp.
+5. Exercise Google return both warm and after process death, app lock, biometric and PIN fallback, sign-out, cancellation, expired and revoked sessions. Verify balances, reminders, offline editing and encrypted reopen. Never clear storage or uninstall the original app.
+
+## Welcome sign-in acceptance
+
+- On a fresh test installation verify the original setup and restore paths and the single new Continue with Google action in light and dark themes. Cancel Google and verify both original paths still work.
+- With the allowed Google account, return warm and after Android process death. Verify the existing first profile step opens once, both fields are editable and an invalid email cannot advance. Change both, complete onboarding offline and reopen. Verify the local changes persist, AI stays off, and the signed-in identity remains independent.
+- On an existing locked installation, connect from More → General with suggestions disabled. Verify no setup, profile change or bypass of PIN or biometric protection. Test logout, revoked sessions, expired sessions, airplane mode and reconnect. Check that no credentials appear in portable backups or diagnostic logs.
+
+## Daily workflows and shared Android permission
+
+Use a signed Android build and a separate test installation for first-run permission tests. Preserve the original installation and its records.
+
+1. Grant notifications during setup. Add a scheduled task, an event with multiple offsets, a counted habit, a focus completion alert, a goal and a budget alert. Expect no further Android requests or event permission buttons. A reminder time belongs to its record. Granting permission should never schedule an alert for every record.
+2. Deny the initial request on a fresh test device. Check that local planning works. Grant access from Android settings and resume DayOS. Confirm the permission label updates, then revoke externally and check it again. Respect quiet hours, global pause and individually muted categories through every change. Check delivery and tapping each notification on hardware.
+3. Choose another date in Calendar, return to Agenda and create an event, task and weekly habit. Confirm the date on every form, including when the day already has items. Open all tasks for that date. Tap a task title for details, its edit action for the editor, then its checkbox to complete and reopen. Check recurring history and that no unrelated date is modified.
+4. Tap a habit name to see history. Log, undo and finish a counted habit. Confirm target edits preserve the logged target. Future check-ins must be unavailable.
+5. With multiple goals, open the featured one and verify the account and target. Try a suggested amount without submitting, then contribute and withdraw. Verify allocations, available funds, hidden amounts, unchanged ledger balance and protection against rapid repeated submission.
+6. Repeat the navigation at 320, 360, 390 and 430 dp with large fonts, in both themes and airplane mode. Compare against stored records after restart.
+
+## Workspace data maintenance
+
+Use a **disposable** installation or a verified external encrypted backup, not personal records.
+
+1. Open More → General → Sample data on an empty workspace. Cancel the confirmation and verify nothing changes. Confirm Add sample data; inspect Today, Finance (calendar/chart, transfers, budgets, goals and bill/debt plans), Planner (inbox, overdue, upcoming, completed, recurrence), Notes/journal, Habits/Focus and Workspace (client, freelance, application and learning). Records must persist after restart and airplane mode.
+2. Edit a sample record, complete a task, contribute to a savings goal, add a reminder and make a backup using the existing workflows. No duplicate sample load, automatic payment, AI call or automatic per-record reminder should occur.
+3. More → Storage → Clear data: cancel, enter an incorrect confirmation, and verify that records remain intact. Back up first if needed. If the journal is protected, cancel biometric verification and ensure the operation stops.
+4. Type CLEAR, confirm the destructive action, unlock again if configured and verify empty records, search, attachments, history, jobs and active timer. Confirm native pending and delivered reminders no longer reference removed records. Existing daily reminder preferences may schedule new generic summaries.
+5. Confirm profile/avatar, appearance, notification permission/preferences, Google session, PIN, journal lock and backup history remain unchanged; restore a verified archive and confirm records reappear. Reload sample data after clearing and test a second clear.
+6. Repeat with light/dark mode and large fonts. Clearing is logical deletion inside SQLCipher, not a secure device wipe or removal of external backups.

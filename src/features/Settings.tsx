@@ -1,3 +1,5 @@
+import { SampleDataSettings, ClearDataSettings } from "./WorkspaceData";
+import { UpdateSettings } from "./Updates";
 import { endpoint, errors as writingErrors } from "../core/writing";
 import { WritingField, WriteAccessSettings } from "../shared/WriteAssist";
 import { languages, tones } from "../../backend/contract";
@@ -59,6 +61,7 @@ import { BiometricButton } from "../shared/BiometricButton";
 export const groups = [
   "Profile",
   "General",
+  "App updates",
   "Privacy",
   "Storage",
   "Help",
@@ -302,6 +305,7 @@ export function Settings({
     }
   }
   if (group === "Profile") return <Personal dirty={dirty} />;
+  if (group === "App updates") return <UpdateSettings />;
   if (group === "General")
     return (
       <>
@@ -321,12 +325,12 @@ export function Settings({
             }
             onPress={() => apply({ writeEnabled: !d.writeEnabled })}
           />
+          <WriteAccessSettings />
           {d.writeEnabled && (
             <>
               {!endpoint && (
                 <Type tone="accent">{writingErrors.unavailable}</Type>
               )}
-              <WriteAccessSettings />
               <WritingDropdown
                 label="Preferred output language"
                 values={languages}
@@ -408,6 +412,7 @@ export function Settings({
           label="Event reminder defaults"
           onPress={() => show("Alert preferences")}
         />
+        <SampleDataSettings />
       </>
     );
   if (group === "Privacy")
@@ -473,6 +478,7 @@ export function Settings({
             )
           }
         />
+        <ClearDataSettings />
       </>
     );
   }

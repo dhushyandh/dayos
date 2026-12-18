@@ -572,13 +572,24 @@ export function WeeklyReview() {
 export function TodayTasks({ day }: { day: string }) {
   const { sql, editor } = useWork(),
     rows = tasks(sql, day, { view: "Today" }),
-    late = overdueCount(sql, day);
+    late = day === localDay(new Date()) ? overdueCount(sql, day) : 0;
   return (
     <View style={{ gap: 8 }}>
       <Row>
-        <Type kind="section">To do</Type>
+        <Type kind="section">
+          {day === localDay(new Date())
+            ? "To do"
+            : new Date(day + "T12:00:00").toLocaleDateString("en-IN", {
+                weekday: "short",
+                day: "numeric",
+                month: "short",
+              })}
+        </Type>
         <View style={{ flex: 1 }} />
-        <Link label="+ Task" press={() => editor("Task")} />
+        <Link
+          label="+ Task"
+          press={() => editor("Task", undefined, undefined, day)}
+        />
       </Row>
       {!!late && (
         <Link
@@ -785,16 +796,14 @@ export function Planner({ onMenu }: { onMenu?: () => void } = {}) {
           today={day}
           day={picked || day}
           select={(d) => pick(d === day ? "" : d)}
-          go={(v) => {
-            if (v === "Tasks") {
-              set({ view: "Today" });
-              expand(false);
-            }
-            choose(v);
-          }}
+          go={choose}
         />
       ) : mode === "Calendar" ? (
-        <Calendar today={day} initial={picked} />
+        <Calendar
+          today={day}
+          initial={picked}
+          onSelect={(date) => pick(date === day ? "" : date)}
+        />
       ) : mode === "Alerts" ? (
         <Alerts />
       ) : projectMode ? (

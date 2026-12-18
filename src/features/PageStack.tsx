@@ -331,33 +331,37 @@ function PageScreen({ active, menu }: { active: boolean; menu?: ReactNode }) {
               ? step
               : mode === "Explore"
                 ? "Explore DayOS"
-                : mode === "Habits" && target
-                  ? "Habit details"
-                  : mode === "Receipt"
-                    ? "Scan receipt"
-                    : area
-                      ? area
-                      : panel
-                        ? mode
-                        : entry
-                          ? duplicate
-                            ? "Duplicate entry"
-                            : linked(c.sql, entry.id)
-                              ? "Payment"
-                              : "Edit entry"
-                          : mode === "Search"
-                            ? "Search DayOS"
-                            : mode === "Journal"
-                              ? "Journal"
-                              : mode === "Notice"
-                                ? "Reminder"
-                                : mode === "Payment review"
-                                  ? "Payment"
-                                  : mode === "Choose"
-                                    ? "Quick add"
-                                    : target
-                                      ? "Edit " + mode.toLowerCase()
-                                      : "New " + mode.toLowerCase()}
+                : mode === "Today’s tasks" &&
+                    initialDay &&
+                    initialDay !== localDay(new Date())
+                  ? "Scheduled tasks"
+                  : mode === "Habits" && target
+                    ? "Habit details"
+                    : mode === "Receipt"
+                      ? "Scan receipt"
+                      : area
+                        ? area
+                        : panel
+                          ? mode
+                          : entry
+                            ? duplicate
+                              ? "Duplicate entry"
+                              : linked(c.sql, entry.id)
+                                ? "Payment"
+                                : "Edit entry"
+                            : mode === "Search"
+                              ? "Search DayOS"
+                              : mode === "Journal"
+                                ? "Journal"
+                                : mode === "Notice"
+                                  ? "Reminder"
+                                  : mode === "Payment review"
+                                    ? "Payment"
+                                    : mode === "Choose"
+                                      ? "Quick add"
+                                      : target
+                                        ? "Edit " + mode.toLowerCase()
+                                        : "New " + mode.toLowerCase()}
           </Label>
           {illustrated && (
             <Image
@@ -407,6 +411,7 @@ function PageScreen({ active, menu }: { active: boolean; menu?: ReactNode }) {
             mode === "Storage" ||
             mode === "Help" ||
             mode === "About" ||
+            mode === "App updates" ||
             mode === "General" ? (
             <Settings
               key={mode === "Profile" ? JSON.stringify([p.name, active]) : mode}
@@ -418,9 +423,13 @@ function PageScreen({ active, menu }: { active: boolean; menu?: ReactNode }) {
           ) : mode === "Accounts" ? (
             <Accounts />
           ) : mode === "Schedule" ? (
-            <Calendar today={localDay(new Date())} />
+            <Calendar
+              today={localDay(new Date())}
+              initial={initialDay}
+              initialView="Day"
+            />
           ) : mode === "Today’s tasks" ? (
-            <TodayTasks day={localDay(new Date())} />
+            <TodayTasks day={initialDay || localDay(new Date())} />
           ) : mode === "New goal" ||
             mode === "Edit goal" ||
             mode === "Goal details" ||

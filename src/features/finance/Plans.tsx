@@ -107,7 +107,7 @@ function Reminder({
   return (
     <Button
       quiet={!on}
-      label={on ? "Reminder on · 9 am" : "Enable 9 am reminder"}
+      label={on ? "Reminder on · 9 am" : "Add 9 am reminder"}
       onPress={async () => {
         if (on || (await requestAlerts())) change(!on);
       }}
@@ -321,9 +321,16 @@ export function GoalCard({
   const available = unallocated(sql, g.account);
   const Icon = icons[g.icon as keyof typeof icons] ?? Landmark;
   const tint = c[colours[g.colour as keyof typeof colours] ?? "clay"];
+  const posting = useRef(false);
+  function fill(value: string) {
+    posting.current = false;
+    set(value);
+  }
   function move(out: boolean) {
+    if (posting.current) return;
     run(() => {
       const complete = contribute(sql, g.id, raw, out, today());
+      posting.current = true;
       set("");
       if (!complete) saved(out ? "Allocation withdrawn" : "Savings updated");
       if (complete) saved("Savings goal fully funded");
@@ -359,13 +366,13 @@ export function GoalCard({
           }}
         />
       </View>
-      <Type>
-        {fmt(g.total)} of {fmt(g.target)}
-      </Type>
+      <Type>{hidden ? "••••" : fmt(g.total) + " of " + fmt(g.target)}</Type>
       {g.remaining > 0n ? (
         <>
           <Type tone="accent">
-            {fmt(g.remaining)} left · {fmt(g.suggested)} per month
+            {hidden
+              ? "Saving in progress"
+              : fmt(g.remaining) + " left · " + fmt(g.suggested) + " per month"}
           </Type>
           <Type kind="small" tone="sub">
             {g.estimate
@@ -395,41 +402,55 @@ export function GoalCard({
           <Type kind="small" tone="sub">
             Unallocated in {g.wallet} · {hidden ? "••••" : fmt(available)}
           </Type>
-          <Button
-            quiet
-            label="Edit goal"
-            onPress={() => editor("Edit goal", g.id)}
-          />
-          <Button
-            quiet
-            destructive
-            label="Delete goal"
-            onPress={() =>
-              confirm(
-                "Delete " + g.name + "?",
-                "This permanently removes its contribution history and releases the allocation. Account balances and transactions will stay unchanged.",
-                () =>
-                  run(() => {
-                    deleteGoal(sql, g);
-                    back(key);
-                    saved("Goal deleted");
-                  }),
-              )
-            }
-          />
           <Field
             label="Allocation amount"
             keyboardType="decimal-pad"
             placeholder="0.00"
             value={raw}
-            onChangeText={set}
+            onChangeText={fill}
           />
+          {!hidden && !g.archived && available > 0n && g.remaining > 0n && (
+            <Row>
+              {g.suggested > 0n &&
+                g.suggested < g.remaining &&
+                g.suggested < available && (
+                  <Button
+                    quiet
+                    label="Monthly target"
+                    onPress={() => fill(decimal(g.suggested))}
+                  />
+                )}
+              <Button
+                quiet
+                label={
+                  available >= g.remaining ? "Fill remaining" : "Use available"
+                }
+                onPress={() =>
+                  fill(
+                    decimal(available >= g.remaining ? g.remaining : available),
+                  )
+                }
+              />
+            </Row>
+          )}
+          {!!g.archived && (
+            <Type tone="sub">Restore this account to add savings.</Type>
+          )}
           <Row>
-            {g.remaining > 0n && (
-              <Button label="Contribute" onPress={() => move(false)} />
+            {g.remaining > 0n && !g.archived && (
+              <Button
+                disabled={!raw.trim()}
+                label="Contribute"
+                onPress={() => move(false)}
+              />
             )}
             {g.total > 0 && (
-              <Button quiet label="Withdraw" onPress={() => move(true)} />
+              <Button
+                quiet
+                disabled={!raw.trim()}
+                label="Withdraw"
+                onPress={() => move(true)}
+              />
             )}
           </Row>
           <Reminder
@@ -452,9 +473,31 @@ export function GoalCard({
             )
             .map((row) => (
               <Type key={row.id} kind="small">
-                {row.day} · {fmt(row.amount)}
+                {row.day} · {hidden ? "••••" : fmt(row.amount)}
               </Type>
             ))}
+          <Button
+            quiet
+            label="Edit goal"
+            onPress={() => editor("Edit goal", g.id)}
+          />
+          <Button
+            quiet
+            destructive
+            label="Delete goal"
+            onPress={() =>
+              confirm(
+                "Delete " + g.name + "?",
+                "This permanently removes its contribution history and releases the allocation. Account balances and transactions will stay unchanged.",
+                () =>
+                  run(() => {
+                    deleteGoal(sql, g);
+                    back(key);
+                    saved("Goal deleted");
+                  }),
+              )
+            }
+          />
         </>
       )}
     </FormGroup>
@@ -728,9 +771,9 @@ export function Plans() {
           />
         )
       ) : (
-        <Type tone="accent">Add or restore an account in Manage first.</Type>
+        <Button label="Add account" onPress={() => show("Account")} />
       )}
-      {saving && !targets.length && (
+      {saving && !targets.length && wallets.some((w) => !w.archived) && (
         <Type tone="sub">
           No goals yet. Choose New goal to set a target and start saving.
         </Type>

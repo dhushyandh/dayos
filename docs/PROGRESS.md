@@ -1,3 +1,25 @@
+# DayOS · Daily planning and shared notification permission · December 18, 2026
+
+Agenda retains calendar selections and creates events, tasks and habits for that date. Task titles open details, checkboxes change completion, and due-day reminders are on the main editor. Habit names open history separately from logging. The day view reads the relevant habit rules and logs in one query. Goal cards open the exact goal, with allocation presets that require confirmation.
+
+Permission requests now check Android first, share in-flight requests and respect blocked status. Setup, events and alert settings observe the OS grant and refresh on resume. Per-record reminder times and existing muted categories are preserved.
+
+Local verification passed with 220 mobile tests, TypeScript, ESLint, storage, SQLCipher, alignment fixtures and release configuration. No database or backup format changes. Physical Android permission, delivery, layout and interaction checks are pending as documented in TESTING.md. No merge, build or OTA release.
+
+# DayOS · Welcome sign-in candidate · December 18, 2026
+
+One optional Continue with Google action preserves the original setup and restore paths. A proof-bound, encrypted, one-time handoff prefills editable details. Settings connects the owner independently of the Write Assist toggle without changing local profile data. SQLCipher schema, portable archive, biometric controls and OTA configuration are unchanged.
+
+Local verification passed with 209 mobile tests, 14 backend tests, six OAuth tests against disposable Redis, app and backend TypeScript, lint, storage, host SQLCipher and release configuration checks. Welcome was rendered via React Native Web. Google OAuth and Redis configuration, live sign-in, live generation, physical Android acceptance and final CI verification remain pending. No release published.
+
+# DayOS · Google authorization and OTA diagnostics candidate · December 18, 2026
+
+Based on b781f3b2. The candidate replaces manual codes with owner-only Google login for optional Write Assist. It adds SecureStore sessions, server revocation, shared Redis quotas and More → App updates. No change to app.json, SQLite schema, PIN, biometrics or backup format.
+
+Local checks passed with 205 mobile tests, 13 backend tests, both TypeScript checks, ESLint, storage and alignment fixtures, host SQLCipher, Android prebuild checks and Android Hermes export. Five backend tests were also run with disposable Redis. Drizzle 0.45.4 and Zod 4.6.7 removed the two high findings. The app audit still reports 26 moderate findings through glob, minimatch and css-what and their parents. Review compatible Expo and Jest upgrades separately instead of forcing a downgrade. Backend audit reported zero.
+
+Release blocked pending CI, installed APK inspection, EAS preview scope review, server OAuth and Redis configuration, owner sign-in, live Gemini verification and physical Android acceptance. Local prebuild verified the runtime and URL but did not inject an EAS channel. One reported download does not confirm activation. See [diagnosis](TESTING.md#android-update-diagnosis-before-publishing-again). No new OTA, APK or production cutover.
+
 # DayOS · Write Assist free-tier provider follow-up · December 18, 2026
 
 The private production route was enabled after the owner confirmed an unbilled Gemini project. An unauthenticated POST returned 401. The owner's authorized synthetic request returned 502 (upstream status was not exposed by the original service). Switched the backend to the documented Gemini 3.5 Flash-Lite model for lower-latency writing and added numerical upstream status diagnostics to authorized error responses and server logs. No raw provider errors, credentials, prompts or responses are logged. No mobile code, native dependencies, OTA settings or storage formats changed.
@@ -115,3 +137,9 @@ December 15, 2026. Branch feat/production-readiness from aa651b1. The roadmap ta
 ## Decision
 
 Release blocked and deadline at risk. The release command stopped at missing platform 36. No license was accepted. Production signing credentials and a physical device were unavailable. Complete the hardware matrix in TESTING.md, close open P0/P1 findings, supply publisher identity and contact, review legal and store copy, and verify the exact signed binary before distribution. No mock records were added to Android.
+
+### December 18 — explicit testing data and local workspace clearing
+
+- More → General → Sample data is an opt-in empty-workspace action. Adds labeled, date-relative fictional accounts, transaction history, categories, budgets, savings allocations, subscriptions, bills and debts; tasks, checklist/recurrence states, projects, events, notes, attachments, journal, habit logs, focus history and professional work records. Sample data has no automatic posting or record reminders and is never loaded on startup. Existing workspaces and duplicate loads are refused.
+- More → Storage → Clear data requires typing CLEAR and verifying a protected journal. The deletion is transactional across all record/relationship tables and FTS, resets record-specific account preferences and cancels scheduled/delivered notifications through a serialized maintenance queue. Preserves profile, avatar, installation preferences, lock and encryption keys, Google session and backups. It is logical deletion, not a secure erase or storage-size reduction.
+- Combined branch local verification: 230 mobile tests (20 suites, including 10 new data-management tests), TypeScript and ESLint, 14 backend tests and backend TypeScript, host storage/SQLCipher, release/alignment checks passed. No app or backend deployment, APK or OTA publishing; native cancellation, Google OAuth/Redis and authenticated Gemini, OTA activation and physical Android testing remain pending. Owner approved merging the source changes after automated checks with those release limitations. See TESTING.md for disposable-device scenarios.

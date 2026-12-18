@@ -79,3 +79,11 @@ See docs/BACKUP_FORMAT.md and docs/TESTING.md for scope and limitations.
 ## Production audit
 
 See docs/PRODUCTION_AUDIT.md and docs/store for source coverage, draft copy and browser evidence. Database revision 10 preserves archive schema 9. No signed release or physical acceptance. Refresh the direct package notice index with node scripts/licenses.cjs after dependency changes.
+
+## Optional Write Assist
+
+Open More → General → Write Assist to enable suggestions, choose an output language and set a tone. A configured build and an internet connection are required only for generation. [Backend setup and release controls](backend/README.md) cover deployment and secrets.
+
+Select a passage and tap the sparkle, or enter keywords in the separate request field. Review the text, writing task, field type, language and tone before sending. Nothing is sent by opening a field. Select whole field explicitly to transform a complete draft. Replace edits the selected span. Insert adds after the selection or at the cursor. Regenerate sends another request. Cancel discards the preview. Notes and journal require an explicit apply-and-save action. Other forms retain their existing Save step.
+
+Profile bio, notes, unlocked journal prompts, tasks, project descriptions and workspace editors support writing help. Client messages, introductions and emails also have temporary draft fields in their respective editors. Copy text before leaving. DayOS does not send email or contact clients.

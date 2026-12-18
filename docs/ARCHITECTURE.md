@@ -75,3 +75,9 @@ Task completion retains the original due date and actual completion timestamp. A
 Quick entry defaults to Inbox. Details carries the unsaved title and chosen date through PageContext. Notes create task_notes links on save. Event follow-ups copy the saved project and store a trailing dayos-event reference in the editable task description. Removing that line detaches the link. A missing source event leaves the task intact. Database version 10 and portable archive schema 9 are unchanged.
 
 A focus session snapshots the open task's project at start, falling back to an explicitly selected project for an unassigned task. Task and project totals combine finished elapsed time with the one active session. Daily and weekly metrics use local-midnight intersections with persisted segments and the current running interval. Breaks are excluded. Native scheduling failures leave affected jobs pending while remaining jobs are attempted. Reconciliation retries on refresh or foreground.
+
+## Optional writing path
+
+The existing installation-local preferences JSON defaults Write Assist off. No migration or portable schema change is required. WritingField reuses Field and the existing theme. Supported editors provide a field category and the normal edit callback. The inline panel captures a selection, lets the user review or type the source, and calls suggest only through explicit submission. Previews and correspondence drafts stay in component memory. The parent callback runs only on acceptance. A task's trailing meeting reference stays outside the request and replacement range. The journal gate runs before its fields mount.
+
+The mobile transport sends a five-field request over HTTPS with no record IDs, files, contact list or database access. The Vercel function validates the input again, applies limits and calls Gemini Flash. No cloud startup, background sync, queue or automatic retry exists. See backend/README.md for operational controls.

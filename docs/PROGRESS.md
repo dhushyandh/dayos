@@ -1,3 +1,12 @@
+# DayOS · Optional Write Assist · December 18, 2026
+
+The productivity candidate passed 159 tests, TypeScript, lint and storage checks. GitHub main fast-forwarded to f509879 without conflicts. The Write Assist branch feat/ai-write-assist starts at this checkpoint. Keep AI changes separate pending live and physical verification.
+
+- Added a Vercel-ready backend with a server-only Gemini Flash key, strict input allowlists, token and concurrency bounds, timeouts and per-instance limits. See [deployment safeguards](../backend/README.md) for the shared firewall and spending controls required before activation.
+- Added opt-in language and tone preferences under General, a selection-based sparkle control, explicit send and regeneration consent, and an editable request with preview and deliberate application. Supported areas include profile, notes, unlocked journal, tasks, projects, client messages and career correspondence. No migration, archive format change, cloud storage or registration was added.
+- Verified 172 mobile tests in 14 suites and five backend tests, strict TypeScript, ESLint, SQLite storage, host SQLCipher wrong-key refusal and reopen, release configuration, shell syntax, alignment fixtures and clean Android prebuild. React Native selection and consent tests used 320, 360, 390 and 430 dp at 140% font scale. Android Hermes export succeeded. A string scan of the exported files found no test secret, server key variable, Gemini host or provider key header. This check covers the JS export only.
+- Gemini and Vercel deployment remain unverified. The test suites isolate the provider transport. No API key or deployed endpoint was configured. Signed build preflight reported missing Android platform 37. No physical device was tested. [Device checks](TESTING.md#write-assist-release-checks) remain required. Preserve the December 24 release target and prioritize qualification of the offline main checkpoint.
+
 # DayOS · Day 4 productivity review · December 18, 2026
 
 Branch `feat/productivity-release` uses Expo 58.1.4, React Native 0.88.2 and React 19.3.0. The December 24 target remains gated on signed physical Android acceptance. Leave main unchanged pending review.

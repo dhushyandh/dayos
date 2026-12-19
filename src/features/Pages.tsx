@@ -301,6 +301,7 @@ export function More({ onMenu }: { onMenu?: () => void } = {}) {
           }}
         />
         <Image
+          resizeMethod="resize"
           source={photo ? { uri: photo } : require("../../assets/hills.webp")}
           style={{
             width: 66,

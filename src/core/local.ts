@@ -1,3 +1,4 @@
+import { validPhoto } from "./photo";
 import { languages, tones } from "../../backend/contract";
 import type { SQLiteDatabase as DB } from "expo-sqlite";
 import { z } from "zod";
@@ -72,14 +73,7 @@ export function savePersonal(
   photo: string,
 ) {
   if (!name.trim() || name.trim().length > 48) throw Error("Invalid name");
-  if (
-    photo &&
-    (photo.length > 700000 ||
-      !/^data:image\/(png;base64,iVBORw0KGgo|jpeg;base64,\/9j\/)[a-zA-Z0-9+/]*={0,2}$/.test(
-        photo,
-      ))
-  )
-    throw Error("Invalid image");
+  if (photo && !validPhoto(photo)) throw Error("Invalid image");
   sql.withTransactionSync(() => {
     if (
       !sql.runSync(
@@ -97,6 +91,7 @@ export function savePersonal(
       bio: info.bio,
       occupation: info.occupation,
     });
+    if (photo === avatar(sql)) return;
     if (photo)
       sql.runSync(
         "INSERT OR REPLACE INTO local_avatar VALUES(?,?)",
@@ -105,13 +100,24 @@ export function savePersonal(
       );
     else sql.runSync("DELETE FROM local_avatar WHERE owner=?", owner);
   });
+  avatars.set(sql, { owner, image: photo });
 }
+// Avatar is installation-local and only replaced through savePersonal.
+const avatars = new WeakMap<DB, { owner: string; image: string }>();
 export function avatar(sql: DB) {
-  return (
+  const owner = sql.getFirstSync<{ id: string }>(
+    "SELECT id FROM profile LIMIT 1",
+  )?.id;
+  if (!owner) return "";
+  const cached = avatars.get(sql);
+  if (cached?.owner === owner) return cached.image;
+  const image =
     sql.getFirstSync<{ image: string }>(
-      "SELECT image FROM local_avatar JOIN profile ON owner=profile.id",
-    )?.image ?? ""
-  );
+      "SELECT image FROM local_avatar WHERE owner=?",
+      owner,
+    )?.image ?? "";
+  avatars.set(sql, { owner, image });
+  return image;
 }
 export function summary(sql: DB) {
   return sql.getFirstSync<{

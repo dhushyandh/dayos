@@ -157,3 +157,9 @@ Release blocked and deadline at risk. The release command stopped at missing pla
 - Existing timeout choices remain in effect. The new Only on launch setting requires verification and skips background locking while the process survives. A fresh process still checks either configured method. The preference lives in local settings, outside portable backups. No migration, native dependency or OTA configuration change.
 - Centered light/dark unlock card with one active method, explicit switching, hidden PIN input, inline errors and clearing when leaving. The native biometric prompt remains system-managed.
 - Passed 239 mobile tests, TypeScript, ESLint, host storage, SQLCipher, release configuration and Android Hermes export. Physical Android authentication, lifecycle and visual checks remain pending in TESTING.md.
+
+### December 19 — Notes, Profile, Workspace, Notifications and Search
+
+- Redesigned notebook tabs, filters, previews and tags. Added a centered profile cover, contact rows, activity tiles and picker feedback directly beside the photo control. The local picker accepts device-readable images up to 10 MiB. It preserves original bytes and keeps photos outside portable archives.
+- Workspace uses section tiles, status and detail rows and grouped forms. Search has compact filters, grouped results and hidden transaction detail when balances are private. Upcoming alerts and notification history now use record names, independent time and status lines, local date headings, pagination and unread filtering.
+- 243 tests across 20 mobile suites passed in Asia/Kolkata. TypeScript, lint, storage, SQLCipher, release configuration and alignment fixtures passed. Physical Android image-provider, memory, rendering and accessibility checks remain pending in TESTING.md. No new native dependency, migration or OTA publish.

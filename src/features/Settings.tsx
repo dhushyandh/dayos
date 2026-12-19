@@ -1,3 +1,6 @@
+import { photoURI, photoSizeError } from "../core/photo";
+import { Label, row } from "../shared/Mobile";
+import { Emblem } from "../shared/Records";
 import { SampleDataSettings, ClearDataSettings } from "./WorkspaceData";
 import { UpdateSettings } from "./Updates";
 import { endpoint, errors as writingErrors } from "../core/writing";
@@ -50,7 +53,7 @@ import {
   Button,
   Type,
   Choices,
-  Row,
+  Picture,
   useColors,
 } from "../shared/ui";
 import { brand, Brand } from "../shared/Brand";
@@ -75,6 +78,7 @@ function Avatar({ name, image }: { name: string; image: string }) {
   const c = useColors();
   return image ? (
     <Image
+      resizeMethod="resize"
       source={{ uri: image }}
       accessibilityLabel="Profile photo"
       style={{ height: 88, width: 88, borderRadius: 44 }}
@@ -117,10 +121,12 @@ function Personal({ dirty: dirtyRef }: { dirty: MutableRefObject<boolean> }) {
       image: avatar(sql),
     })),
     [busy, wait] = useState(false),
+    [photoError, photoWarning] = useState(""),
     [status, report] = useState(""),
     { mode, show, back, key } = useSheet(),
     editing = mode === "Edit profile";
-  const activity = summary(sql);
+  const activity = summary(sql),
+    c = useColors();
   function change(patch: Partial<typeof draft>) {
     dirtyRef.current = true;
     set((old) => ({ ...old, ...patch }));
@@ -129,37 +135,47 @@ function Personal({ dirty: dirtyRef }: { dirty: MutableRefObject<boolean> }) {
   async function pick() {
     if (busy) return;
     wait(true);
+    photoWarning("");
     try {
       const res = await getDocumentAsync({
-        type: ["image/jpeg", "image/png"],
+        type: "image/*",
         copyToCacheDirectory: true,
         multiple: false,
       });
       if (res.canceled) return;
       const file = new File(res.assets[0]!.uri);
       try {
-        if (!file.size || file.size > 512 * 1024) throw Error();
+        const issue = photoSizeError(file.size);
+        if (issue) {
+          photoWarning(issue);
+          return;
+        }
         const { width, height } = await Image.getSize(file.uri);
-        if (width * height > 4000000) throw Error();
-        const content = await file.base64();
-        if (!content.startsWith("/9j/") && !content.startsWith("iVBORw0KGgo"))
-          throw Error();
-        change({
-          image:
-            "data:image/" +
-            (content.startsWith("/9j/") ? "jpeg" : "png") +
-            ";base64," +
-            content,
-        });
+        if (!width || !height) throw Error();
+        const uri = photoURI(
+          await file.base64(),
+          res.assets[0]?.mimeType || file.type,
+        );
+        change({ image: uri });
       } finally {
         if (
           file.exists &&
           file.uri.startsWith(Paths.cache.uri.replace(/\/?$/, "/"))
-        )
-          file.delete();
+        ) {
+          try {
+            file.delete();
+          } catch {
+            photoWarning(
+              (message) =>
+                message || "The temporary copy could not be removed.",
+            );
+          }
+        }
       }
     } catch {
-      report("Use a JPEG or PNG up to 512 KiB and four megapixels.");
+      photoWarning(
+        "DayOS couldn’t open this photo. Try a different image saved on this device.",
+      );
     } finally {
       wait(false);
     }
@@ -179,35 +195,78 @@ function Personal({ dirty: dirtyRef }: { dirty: MutableRefObject<boolean> }) {
   }
   return (
     <>
-      <Row>
-        <Avatar image={draft.image} name={draft.name} />
-        <View style={{ flex: 1 }}>
-          <Type kind="title">{draft.name}</Type>
-          <Type tone="sub">
-            Since {new Date(p.created).toLocaleDateString("en-IN")}
-          </Type>
+      <View style={{ alignItems: "center", gap: 6 }}>
+        <Picture id="hills" ratio={3.6} />
+        <View
+          style={{
+            marginTop: -46,
+            borderRadius: 56,
+            backgroundColor: c.paper,
+            padding: 4,
+          }}
+        >
+          <Avatar image={draft.image} name={draft.name} />
         </View>
-      </Row>
+        <Label font="Serif" size={28} style={{ textAlign: "center" }}>
+          {draft.name.trim() || "Your profile"}
+        </Label>
+        {!!draft.occupation && (
+          <Label
+            font="Bold"
+            size={15}
+            color={c.accent}
+            style={{ textAlign: "center" }}
+          >
+            {draft.occupation}
+          </Label>
+        )}
+        <Label size={13} color={c.sub}>
+          Since{" "}
+          {new Date(p.created).toLocaleDateString("en-IN", {
+            month: "long",
+            year: "numeric",
+          })}
+        </Label>
+      </View>
       {editing ? (
         <>
-          <Button
-            quiet
-            disabled={busy}
-            icon={Camera}
-            label={
-              busy ? "Opening…" : draft.image ? "Replace photo" : "Choose photo"
-            }
-            onPress={pick}
-          />
-          {!!draft.image && (
+          <FormGroup>
+            <Type kind="small" tone="sub">
+              Choose a photo your device can open, up to 10 MB.
+            </Type>
             <Button
               quiet
-              destructive
-              label="Remove photo"
-              onPress={() => change({ image: "" })}
+              disabled={busy}
+              icon={Camera}
+              label={
+                busy
+                  ? "Opening…"
+                  : draft.image
+                    ? "Replace photo"
+                    : "Choose photo"
+              }
+              onPress={pick}
             />
-          )}
+            {!!photoError && (
+              <View accessibilityLiveRegion="polite">
+                <Type tone="accent">{photoError}</Type>
+              </View>
+            )}
+            {!!draft.image && (
+              <Button
+                quiet
+                destructive
+                label="Remove photo"
+                disabled={busy}
+                onPress={() => {
+                  photoWarning("");
+                  change({ image: "" });
+                }}
+              />
+            )}
+          </FormGroup>
           <FormGroup>
+            <Type kind="section">Personal details</Type>
             {(
               [
                 ["name", "Display name", 48],
@@ -254,18 +313,65 @@ function Personal({ dirty: dirtyRef }: { dirty: MutableRefObject<boolean> }) {
         </>
       ) : (
         <>
-          {[draft.occupation, draft.bio, draft.email, draft.phone].map(
-            (v, i) => (v ? <Type key={i}>{v}</Type> : null),
-          )}
-          <Button label="Edit profile" onPress={() => show("Edit profile")} />
+          {!!draft.bio && <Type>{draft.bio}</Type>}
+          <Button
+            icon={PenLine}
+            label="Edit profile"
+            onPress={() => show("Edit profile")}
+          />
+          {draft.email || draft.phone ? (
+            <FormGroup>
+              {(
+                [
+                  [Mail, "Email", draft.email],
+                  [Phone, "Phone", draft.phone],
+                ] as const
+              ).map(([Icon, label, value]) =>
+                value ? (
+                  <View key={label} style={{ ...row, gap: 12 }}>
+                    <Emblem icon={Icon} tint="sage" />
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <Type kind="small" tone="sub">
+                        {label}
+                      </Type>
+                      <Type>{value}</Type>
+                    </View>
+                  </View>
+                ) : null,
+              )}
+            </FormGroup>
+          ) : null}
           <Type kind="section">Your activity</Type>
-          <Type>
-            {activity.tasks} tasks completed · {activity.notes} notes
-          </Type>
-          <Type>
-            {activity.minutes} min in finished sessions · {activity.logs} habit
-            logs · {activity.payments} ledger entries
-          </Type>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+            {(
+              [
+                ["Tasks completed", activity.tasks],
+                ["Notes", activity.notes],
+                ["Focus minutes", activity.minutes],
+                ["Habit logs", activity.logs],
+                ["Ledger entries", activity.payments],
+              ] as const
+            ).map(([label, n]) => (
+              <View
+                key={label}
+                style={{
+                  flexGrow: 1,
+                  flexBasis: 126,
+                  padding: 14,
+                  borderRadius: 18,
+                  backgroundColor: c.paper,
+                  gap: 4,
+                }}
+              >
+                <Label font="Serif" size={27} color={c.accent}>
+                  {n.toLocaleString("en-IN")}
+                </Label>
+                <Type kind="small" tone="sub">
+                  {label}
+                </Type>
+              </View>
+            ))}
+          </View>
         </>
       )}
       {!!status && <Type tone="accent">{status}</Type>}

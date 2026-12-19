@@ -303,3 +303,15 @@ test("new application can be created in the workspace", async () => {
   expect(listWork(sql, "Application")[0]?.name).toBe("Acorn · Analyst");
   expect(useSheet.getState().target).toBe(listWork(sql, "Application")[0]?.id);
 });
+test("workspace cards open the selected record and keep sections separate", async () => {
+  const id = project();
+  await render(
+    <Session.Provider value={session}>
+      <Workspace />
+    </Session.Provider>,
+  );
+  expect(screen.getByText("Nila")).toBeTruthy();
+  await fireEvent.press(screen.getByRole("tab", { name: "Freelance" }));
+  await fireEvent.press(screen.getByText("Website"));
+  expect(useSheet.getState()).toMatchObject({ mode: "Freelance", target: id });
+});

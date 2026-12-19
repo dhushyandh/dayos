@@ -1,8 +1,24 @@
+import { Emblem, RecordRow, SmallAction } from "../shared/Records";
+import { Label, row } from "../shared/Mobile";
+import {
+  Users,
+  BriefcaseBusiness,
+  GraduationCap,
+  BookOpen,
+  Plus,
+  CalendarDays,
+  FileText,
+  SquareCheck,
+  Search,
+  ChevronLeft,
+} from "lucide-react-native";
 import { WritingField, Correspondence } from "../shared/WriteAssist";
 import { noteLabels } from "../core/notes";
 import { clockText } from "../core/appearance";
 import {
   useStyle,
+  useColors,
+  FormGroup,
   Button,
   Field,
   Picture,
@@ -11,7 +27,7 @@ import {
   Choices,
 } from "../shared/ui";
 import { useState } from "react";
-import { Alert, Linking } from "react-native";
+import { Alert, Linking, View, Pressable } from "react-native";
 import { localDay, useSession, useSheet } from "../core/session";
 import { money, message } from "../core/ledger";
 import { stages as projectStages, levels, colours, icons } from "../core/tasks";
@@ -40,6 +56,12 @@ import {
 import { Links, Notes, Attachments } from "./tasks/Editor";
 import { Pick } from "./finance/TransactionForm";
 
+const areas = {
+  Client: { icon: Users, name: "Clients", color: "sky" },
+  Freelance: { icon: BriefcaseBusiness, name: "Freelance", color: "accent" },
+  Application: { icon: GraduationCap, name: "Applications", color: "lavender" },
+  Learning: { icon: BookOpen, name: "Learning", color: "sage" },
+} as const;
 const labels = {
   Client: "client",
   Freelance: "freelance project",
@@ -61,12 +83,14 @@ export function Workspace({
     } = useSession(),
     { editor, show } = useSheet();
   const [tab, select] = useState<Section>(section ?? "Client"),
-    [query, filter] = useState("");
+    [query, filter] = useState(""),
+    [limit, more] = useState(20),
+    c = useColors();
   if (section)
     return (
       <>
-        <Button
-          quiet
+        <SmallAction
+          icon={ChevronLeft}
           label="All workspaces"
           onPress={() => show("Workspace")}
         />
@@ -82,15 +106,21 @@ export function Workspace({
       ? clients(sql).map((c) => ({
           id: c.id,
           name: c.name,
-          sub: [c.business, c.status].filter(Boolean).join(" · "),
+          sub: c.business,
+          status: c.status,
         }))
       : listWork(sql, tab).map((p) => ({
           id: p.id,
           name: p.name,
-          sub: [p.detail, p.status, p.deadline].filter(Boolean).join(" · "),
+          sub: [p.detail, p.deadline && "Due " + p.deadline]
+            .filter(Boolean)
+            .join(" · "),
+          status: p.status,
         }));
   const matches = rows.filter((r) =>
-    (r.name + " " + r.sub).toLowerCase().includes(query.toLowerCase()),
+    (r.name + " " + r.sub + " " + r.status)
+      .toLowerCase()
+      .includes(query.toLowerCase()),
   );
   return (
     <>
@@ -102,19 +132,68 @@ export function Workspace({
               ? "desk"
               : "project"
         }
-        ratio={3.6}
+        ratio={4.3}
       />
-      <Choices
-        values={sections}
-        value={tab}
-        set={(v) => {
-          select(v);
-          filter("");
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {sections.map((k) => {
+          const a = areas[k],
+            active = tab === k;
+          return (
+            <Pressable
+              key={k}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              onPress={() => {
+                select(k);
+                filter("");
+                more(20);
+              }}
+              style={{
+                flexGrow: 1,
+                flexBasis: "46%",
+                padding: 12,
+                borderRadius: 17,
+                gap: 7,
+                borderWidth: 1,
+                borderColor: active ? c[a.color] : c.line,
+                backgroundColor: active ? c[a.color] + "18" : c.paper,
+              }}
+            >
+              <a.icon color={c[a.color]} size={21} />
+              <Label size={15} font="Bold">
+                {a.name}
+              </Label>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View
+        style={{
+          ...row,
+          flexWrap: "wrap",
+          gap: 8,
+          justifyContent: "space-between",
         }}
-      />
-      <Button label={"New " + labels[tab]} onPress={() => editor(tab)} />
-      {rows.length > 5 && (
-        <Field label="Find a record" value={query} onChangeText={filter} />
+      >
+        <Type kind="section">
+          {areas[tab].name} · {matches.length}
+        </Type>
+        <SmallAction
+          icon={Plus}
+          label={"New " + labels[tab]}
+          onPress={() => editor(tab)}
+        />
+      </View>
+      {(rows.length > 5 || !!query) && (
+        <Field
+          label="Find a record"
+          icon={Search}
+          value={query}
+          onChangeText={(v) => {
+            filter(v);
+            more(20);
+          }}
+        />
       )}
       {!matches.length && (
         <Type kind="italic">
@@ -125,14 +204,20 @@ export function Workspace({
               : "Your " + labels[tab] + " list is empty."}
         </Type>
       )}
-      {matches.map((r) => (
-        <Button
+      {matches.slice(0, limit).map((r) => (
+        <RecordRow
           key={r.id}
-          quiet
-          label={r.name + " · " + r.sub}
+          icon={areas[tab].icon}
+          tint={areas[tab].color}
+          title={r.name}
+          detail={r.sub}
+          meta={r.status}
           onPress={() => editor(tab, r.id)}
         />
       ))}
+      {matches.length > limit && (
+        <Button quiet label="Show more" onPress={() => more(limit + 20)} />
+      )}
     </>
   );
 }
@@ -148,18 +233,21 @@ function ClientForm({ id }: { id?: string }) {
   if (id && !prior) return <Type>Client unavailable.</Type>;
   return (
     <>
-      {(["name", "business", "phone", "email", "notes"] as const).map(
-        (k, i) => (
-          <WritingField
-            writing={k === "notes" ? "Client message" : undefined}
-            key={k}
-            label={["Client name", "Business", "Phone", "Email", "Notes"][i]!}
-            value={d[k]}
-            multiline={k === "notes"}
-            onChangeText={(v) => set({ ...d, [k]: v })}
-          />
-        ),
-      )}
+      <FormGroup>
+        <Type kind="section">Client details</Type>
+        {(["name", "business", "phone", "email", "notes"] as const).map(
+          (k, i) => (
+            <WritingField
+              writing={k === "notes" ? "Client message" : undefined}
+              key={k}
+              label={["Client name", "Business", "Phone", "Email", "Notes"][i]!}
+              value={d[k]}
+              multiline={k === "notes"}
+              onChangeText={(v) => set({ ...d, [k]: v })}
+            />
+          ),
+        )}
+      </FormGroup>
       <Correspondence kind="Client message" />
       <Choices
         values={statuses}
@@ -265,73 +353,79 @@ function WorkForm({
     );
   return (
     <>
-      {d.area === "Application" ? (
-        <>
-          {field("company", "Company")}
-          {field("role", "Job role")}
-          <Choices
-            values={stages}
-            value={d.stage}
-            set={(stage) => patch({ stage })}
-          />
-          {field("applied", "Application date (DD-MM-YYYY)")}
-          {field("url", "Application link")}
-          {field("contact", "Contact information")}
-          {field("salary", "Salary information")}
-          {field("remarks", "Notes", true)}
-          <Correspondence kind="Career introduction" />
-          <Correspondence kind="Email" />
-          {field("name", "Planner name (defaults to company and role)")}
-        </>
-      ) : (
-        <>
-          {field(
-            "name",
-            d.area === "Learning" ? "Learning goal" : "Project name",
-          )}
-          {d.area === "Learning" ? (
-            <>
-              {field("skill", "Skill")}
-              {field("roadmap", "Roadmap", true)}
-              {field("topics", "Study topics", true)}
-            </>
-          ) : (
-            <>
-              <Pick
-                label="Client"
-                list={people}
-                value={d.client}
-                set={(client) => patch({ client })}
-              />
-              {field("quote", "Quoted amount · " + p.currency)}
-              {field("start", "Start date (DD-MM-YYYY)")}
-              {field("terms", "Payment terms", true)}
-              <Correspondence kind="Client message" />
-              <Links
-                label="Link existing income, expenses or refunds"
-                rows={available(sql, id ?? "").map((t) => ({
-                  id: t.id,
-                  title: [
-                    t.day,
-                    t.kind,
-                    money(p.currency, t.amount),
-                    t.description,
-                  ].join(" · "),
-                }))}
-                value={d.transactions}
-                set={(transactions) => patch({ transactions })}
-              />
-            </>
-          )}
-          <Choices
-            values={projectStages}
-            value={d.status}
-            set={(status) => patch({ status })}
-          />
-        </>
-      )}
-      {field("description", "Description", true)}
-      {field("deadline", "Deadline (DD-MM-YYYY)")}
+      <FormGroup>
+        <Type kind="section">{areas[d.area].name}</Type>
+        {d.area === "Application" ? (
+          <>
+            {field("company", "Company")}
+            {field("role", "Job role")}
+            <Choices
+              values={stages}
+              value={d.stage}
+              set={(stage) => patch({ stage })}
+            />
+            {field("applied", "Application date (DD-MM-YYYY)")}
+            {field("url", "Application link")}
+            {field("contact", "Contact information")}
+            {field("salary", "Salary information")}
+            {field("remarks", "Notes", true)}
+            <Correspondence kind="Career introduction" />
+            <Correspondence kind="Email" />
+            {field("name", "Planner name (defaults to company and role)")}
+          </>
+        ) : (
+          <>
+            {field(
+              "name",
+              d.area === "Learning" ? "Learning goal" : "Project name",
+            )}
+            {d.area === "Learning" ? (
+              <>
+                {field("skill", "Skill")}
+                {field("roadmap", "Roadmap", true)}
+                {field("topics", "Study topics", true)}
+              </>
+            ) : (
+              <>
+                <Pick
+                  label="Client"
+                  list={people}
+                  value={d.client}
+                  set={(client) => patch({ client })}
+                />
+                {field("quote", "Quoted amount · " + p.currency)}
+                {field("start", "Start date (DD-MM-YYYY)")}
+                {field("terms", "Payment terms", true)}
+                <Correspondence kind="Client message" />
+                <Links
+                  label="Link existing income, expenses or refunds"
+                  rows={available(sql, id ?? "").map((t) => ({
+                    id: t.id,
+                    title: [
+                      t.day,
+                      t.kind,
+                      money(p.currency, t.amount),
+                      t.description,
+                    ].join(" · "),
+                  }))}
+                  value={d.transactions}
+                  set={(transactions) => patch({ transactions })}
+                />
+              </>
+            )}
+            <Choices
+              values={projectStages}
+              value={d.status}
+              set={(status) => patch({ status })}
+            />
+          </>
+        )}
+      </FormGroup>
+      <FormGroup>
+        <Type kind="section">Details & timing</Type>
+        {field("description", "Description", true)}
+        {field("deadline", "Deadline (DD-MM-YYYY)")}
+      </FormGroup>
       <Notes ids={d.notes} set={(notes) => patch({ notes })} />
       <Type kind="label">Planner</Type>
       <Choices
@@ -392,17 +486,24 @@ function Details({
   );
   return (
     <>
-      <Type kind="section">{d.name}</Type>
-      <Type tone="accent">
-        {[
-          d.area === "Application" ? d.stage : d.status,
-          d.deadline && "Due " + d.deadline,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </Type>
-      {!!d.description && <Type>{d.description}</Type>}
-      <Button quiet label={"Edit " + labels[d.area]} onPress={edit} />
+      <FormGroup>
+        <View style={{ ...row, gap: 10 }}>
+          <Emblem icon={areas[d.area].icon} tint={areas[d.area].color} />
+          <View style={{ flex: 1 }}>
+            <Type kind="section">{d.name}</Type>
+          </View>
+        </View>
+        <Type tone="accent">
+          {[
+            d.area === "Application" ? d.stage : d.status,
+            d.deadline && "Due " + d.deadline,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </Type>
+        {!!d.description && <Type>{d.description}</Type>}
+        <Button quiet label={"Edit " + labels[d.area]} onPress={edit} />
+      </FormGroup>
       {summary && (
         <>
           {company && (
@@ -502,12 +603,14 @@ function Details({
       <Type kind="section">Schedule</Type>
       {!a.events.length && <Type tone="sub">No events scheduled.</Type>}
       {a.events.map((e) => (
-        <Button
-          quiet
+        <RecordRow
+          icon={CalendarDays}
+          tint="sky"
           key={e.id}
-          label={[e.start, clockText(e.starts, style.clock), e.title].join(
-            " · ",
-          )}
+          title={e.title}
+          detail={[e.start, clockText(e.starts, style.clock)]
+            .filter(Boolean)
+            .join(" · ")}
           onPress={() => editor("Event", e.id)}
         />
       ))}
@@ -526,18 +629,21 @@ function Details({
         onPress={() => editor("Task", undefined, id, day)}
       />
       {a.tasks.map((t) => (
-        <Button
+        <RecordRow
+          icon={SquareCheck}
+          tint="sage"
           key={t.id}
-          quiet
-          label={[t.done ? "Done" : t.due, t.body].filter(Boolean).join(" · ")}
+          title={t.body}
+          detail={t.done ? "Done" : t.due}
           onPress={() => editor("Task", t.id)}
         />
       ))}
       {noteLabels(sql, { project: id }).map((i) => (
-        <Button
-          quiet
+        <RecordRow
+          icon={FileText}
           key={i.id}
-          label={"Note · " + i.body}
+          title={i.body}
+          meta="Note"
           onPress={() => editor("Note", i.id)}
         />
       ))}

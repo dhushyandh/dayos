@@ -1,3 +1,17 @@
+import { RecordRow, SmallAction } from "../../shared/Records";
+import { reminders as upcoming, alertHistory } from "../../core/dashboard";
+import {
+  CalendarDays,
+  CheckSquare,
+  Bell,
+  Target,
+  Timer,
+  Wallet,
+  Leaf,
+  Trash2,
+  Mail,
+  MailOpen,
+} from "lucide-react-native";
 import { useClock } from "../../shared/useClock";
 import {
   enabled,
@@ -30,7 +44,7 @@ import { reminders } from "../../core/device";
 import { times, events } from "../../core/calendar";
 import { message, money } from "../../core/ledger";
 import { complete, task, tasks } from "../../core/tasks";
-import { plans, goals } from "../../core/planning";
+import { plans, goals, plus } from "../../core/planning";
 import { windows } from "../../core/insights";
 import { PaymentCard, GoalCard } from "../finance/Plans";
 const options = [
@@ -62,33 +76,65 @@ export function Alerts({ settings = false }: { settings?: boolean }) {
       report("Settings could not be saved.");
     }
   }
+  const [limit, more] = useState(24),
+    [onlyUnread, filter] = useState(false);
   const list =
-    section === "Upcoming"
-      ? sql.getAllSync<Job>(
-          "SELECT * FROM notification_jobs WHERE state IN ('Scheduled','Pending') AND fire>? ORDER BY fire LIMIT 50",
-          now,
-        )
-      : [];
+    section === "Upcoming" ? upcoming(sql, now, limit + 1, true) : [];
   const log =
-    section === "History"
-      ? sql.getAllSync<{
-          id: number;
-          kind: string;
-          created: number;
-          seen: number;
-          action: string;
-          job: string;
-        }>(
-          "SELECT h.*,j.kind,EXISTS(SELECT 1 FROM history_reads r WHERE r.id=h.id) seen FROM notification_history h JOIN notification_jobs j ON h.job=j.id ORDER BY h.id DESC LIMIT 80",
-        )
-      : [];
+    section === "History" ? alertHistory(sql, limit + 1, onlyUnread) : [];
+  const count = unread(sql);
+  function dateHeader(time: number, previous?: number) {
+    const day = localDay(new Date(time)),
+      today = localDay(new Date(now));
+    if (previous !== undefined && day === localDay(new Date(previous)))
+      return null;
+    const title =
+      day === today
+        ? "Today"
+        : day === plus(today, 1)
+          ? "Tomorrow"
+          : day === plus(today, -1)
+            ? "Yesterday"
+            : new Date(time).toLocaleDateString("en-IN", {
+                weekday: "short",
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              });
+    return <Type kind="section">{title}</Type>;
+  }
+  const time = (value: number) =>
+    new Date(value).toLocaleTimeString("en-IN", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12,
+    });
+  function icon(kind: string) {
+    return (
+      (
+        {
+          Task: CheckSquare,
+          Habit: Leaf,
+          Event: CalendarDays,
+          Goal: Target,
+          Payment: Wallet,
+          Focus: Timer,
+        } as Record<string, typeof Bell>
+      )[kind] ?? Bell
+    );
+  }
   return (
     <>
-      <Type tone="sub">{unread(sql)} unread history entries</Type>
+      <Type tone="sub">
+        {count ? count + " unread in history" : "All caught up"}
+      </Type>
       <Choices
         values={["Upcoming", "History", "Settings"]}
         value={section}
-        set={select}
+        set={(v) => {
+          select(v);
+          more(24);
+        }}
       />
       {!allowed && access !== "checking" && (
         <>
@@ -255,40 +301,55 @@ export function Alerts({ settings = false }: { settings?: boolean }) {
       ) : section === "Upcoming" ? (
         <>
           {!list.length && <Type tone="sub">No upcoming reminders.</Type>}
-          {list.map((j) => (
-            <Button
-              quiet
-              key={j.id}
-              label={
-                j.kind +
-                " · " +
-                new Date(j.fire).toLocaleString("en-IN", { hour12 }) +
-                " · " +
-                j.state
-              }
-              onPress={() => editor("Notice", j.id)}
-            />
+          {list.slice(0, limit).map((j, i) => (
+            <View key={j.id} style={{ gap: 10 }}>
+              {dateHeader(j.fire, list[i - 1]?.fire)}
+              <RecordRow
+                title={j.title}
+                icon={icon(j.kind)}
+                tint={
+                  j.kind === "Habit"
+                    ? "sage"
+                    : j.kind === "Event"
+                      ? "sky"
+                      : "accent"
+                }
+                meta={time(j.fire)}
+                detail={j.kind + " · " + j.state}
+                onPress={() => editor("Notice", j.id)}
+              />
+            </View>
           ))}
         </>
       ) : (
         <>
-          <Type tone="sub">
-            Scheduling and observed actions. A scheduled alert does not confirm
-            delivery.
+          <Choices
+            values={["All activity", "Unread"]}
+            value={onlyUnread ? "Unread" : "All activity"}
+            set={(v) => {
+              filter(v === "Unread");
+              more(24);
+            }}
+          />
+          <Type kind="small" tone="sub">
+            Scheduled alerts may still be waiting for delivery.
           </Type>
           {!log.length ? (
-            <Type>No activity yet. Set a reminder to start.</Type>
+            <Type>
+              {onlyUnread
+                ? "No unread activity."
+                : "No activity yet. Set a reminder to start."}
+            </Type>
           ) : (
-            <>
-              <Button
+            <Row>
+              <SmallAction
                 label="Mark all as read"
                 onPress={() => {
                   markRead(sql);
                   refresh();
                 }}
               />
-              <Button
-                quiet
+              <SmallAction
                 label="Clear history"
                 onPress={() =>
                   Alert.alert(
@@ -308,31 +369,17 @@ export function Alerts({ settings = false }: { settings?: boolean }) {
                   )
                 }
               />
-            </>
+            </Row>
           )}
-          {log.map((h, i) => (
+          {log.slice(0, limit).map((h, i) => (
             <View key={h.id} style={{ gap: 6 }}>
-              {(i === 0 ||
-                (localDay(new Date(log[i - 1]!.created)) ===
-                  localDay(new Date()) &&
-                  localDay(new Date(h.created)) !== localDay(new Date()))) && (
-                <Type kind="section">
-                  {localDay(new Date(h.created)) === localDay(new Date())
-                    ? "Today"
-                    : "Earlier"}
-                </Type>
-              )}
-              <Button
-                key={h.id}
-                quiet
-                label={
-                  (h.seen ? "" : "Unread · ") +
-                  h.kind +
-                  " · " +
-                  h.action +
-                  " · " +
-                  new Date(h.created).toLocaleString("en-IN", { hour12 })
-                }
+              {dateHeader(h.created, log[i - 1]?.created)}
+              <RecordRow
+                icon={icon(h.kind)}
+                unread={!h.seen}
+                meta={(h.seen ? "" : "Unread · ") + time(h.created)}
+                title={h.title}
+                detail={h.kind + " · " + h.action}
                 onPress={() => {
                   markRead(sql, h.id);
                   refresh();
@@ -340,17 +387,16 @@ export function Alerts({ settings = false }: { settings?: boolean }) {
                 }}
               />
               <Row>
-                <Button
-                  quiet
+                <SmallAction
+                  icon={h.seen ? Mail : MailOpen}
                   label={h.seen ? "Mark unread" : "Mark read"}
                   onPress={() => {
                     markRead(sql, h.id, !h.seen);
                     refresh();
                   }}
                 />
-                <Button
-                  quiet
-                  destructive
+                <SmallAction
+                  icon={Trash2}
                   label="Delete"
                   onPress={() =>
                     Alert.alert(
@@ -374,6 +420,9 @@ export function Alerts({ settings = false }: { settings?: boolean }) {
             </View>
           ))}
         </>
+      )}
+      {(list.length > limit || log.length > limit) && (
+        <Button quiet label="Show more" onPress={() => more(limit + 24)} />
       )}
     </>
   );

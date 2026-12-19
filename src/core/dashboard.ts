@@ -45,20 +45,49 @@ export function routines(sql: DB, day: string) {
   );
   return { rows, done: rows.filter((r) => r.done).length };
 }
-export function reminders(sql: DB, now: number, limit = 2) {
-  return sql.getAllSync<{ id: string; title: string; fire: number }>(
-    `SELECT j.id,coalesce(e.body,v.title,h.name,g.name,o.name,j.kind) title,j.fire FROM notification_jobs j
+const reminderSources = `FROM notification_jobs j
  LEFT JOIN entries e ON j.kind='Task' AND e.id=j.record
  LEFT JOIN events v ON j.kind='Event' AND v.id=j.record
  LEFT JOIN habits h ON j.kind='Habit' AND h.id=j.record
  LEFT JOIN goals g ON j.kind='Goal' AND g.id=j.record
- LEFT JOIN obligations o ON j.kind='Payment' AND o.id=j.record
+ LEFT JOIN obligations o ON j.kind='Payment' AND o.id=j.record`;
+const reminderName = `coalesce(e.body,v.title,h.name,g.name,o.name,CASE j.kind
+ WHEN 'Morning' THEN 'Plan your day' WHEN 'Evening' THEN 'Evening review'
+ WHEN 'Overdue' THEN 'Review overdue tasks' WHEN 'Focus' THEN 'Focus timer'
+ ELSE j.kind END) title`;
+type Reminder = { id: string; title: string; fire: number };
+export function reminders(sql: DB, now: number, limit?: number): Reminder[];
+export function reminders(
+  sql: DB,
+  now: number,
+  limit: number,
+  detailed: true,
+): (Reminder & { kind: string; state: string })[];
+export function reminders(sql: DB, now: number, limit = 2, detailed = false) {
+  return sql.getAllSync<Reminder>(
+    `SELECT j.id,${reminderName},j.fire${detailed ? ",j.kind,j.state" : ""} ${reminderSources}
  WHERE j.state IN ('Scheduled','Pending') AND j.fire>? ORDER BY j.fire,j.id LIMIT ?`,
     now,
     limit,
   );
 }
-
+export function alertHistory(sql: DB, limit: number, onlyUnread: boolean) {
+  return sql.getAllSync<{
+    id: number;
+    job: string;
+    created: number;
+    seen: number;
+    kind: string;
+    title: string;
+    action: string;
+  }>(
+    `SELECT a.id,a.job,a.created,a.action,j.kind,${reminderName},r.id IS NOT NULL seen ${reminderSources}
+ JOIN notification_history a ON a.job=j.id LEFT JOIN history_reads r ON r.id=a.id
+ WHERE (?=0 OR r.id IS NULL) ORDER BY a.created DESC,a.id DESC LIMIT ?`,
+    Number(onlyUnread),
+    limit,
+  );
+}
 // A negative category is a net refund. It cannot occupy an arc of a spending ring.
 export function spendingSlices(
   groups: { label: string | null; spent: string }[],

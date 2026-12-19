@@ -1,4 +1,17 @@
+import { RecordRow, SmallAction } from "../../shared/Records";
 import {
+  Clock3,
+  CalendarDays,
+  Wallet,
+  Users,
+  BriefcaseBusiness,
+  Folder,
+  Timer,
+  Leaf,
+  Bell,
+  SquareCheck,
+  GraduationCap,
+  ArrowUpRight,
   Notebook,
   BookOpen,
   Archive,
@@ -9,19 +22,9 @@ import {
   ChevronDown,
   Pin,
   Tags,
-  Star,
-  Lightbulb,
-  FileText,
   Check,
 } from "lucide-react-native";
-import {
-  MobileHeader,
-  Card,
-  Label,
-  center,
-  row,
-  shadow,
-} from "../../shared/Mobile";
+import { MobileHeader, Card, Label, center, row } from "../../shared/Mobile";
 import { lines, spans } from "../../core/markdown";
 import {
   useStyle,
@@ -79,7 +82,15 @@ export function Notes({ onMenu }: { onMenu?: () => void } = {}) {
   return (
     <Page tabs mobile key={tab}>
       <MobileHeader onMenu={onMenu} />
-      <View style={{ flexDirection: "row", gap: 7 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          backgroundColor: c.muted,
+          padding: 4,
+          borderRadius: 20,
+          gap: 3,
+        }}
+      >
         {(
           [
             ["Notes", Notebook],
@@ -88,7 +99,7 @@ export function Notes({ onMenu }: { onMenu?: () => void } = {}) {
           ] as const
         ).map(([name, Icon]) => {
           const active = tab === name,
-            ink = active ? "#fff8ef" : c.ink;
+            ink = active ? (c.night ? c.bg : "#fff8ef") : c.ink;
           return (
             <Pressable
               key={name}
@@ -97,7 +108,7 @@ export function Notes({ onMenu }: { onMenu?: () => void } = {}) {
               onPress={() => select(name)}
               style={{
                 ...row,
-                ...shadow,
+
                 justifyContent: "center",
                 flex: 1,
                 flexWrap: "wrap",
@@ -105,11 +116,16 @@ export function Notes({ onMenu }: { onMenu?: () => void } = {}) {
                 borderRadius: 24,
                 minHeight: 44,
                 paddingVertical: 6,
-                backgroundColor: active ? "#503628" : c.paper,
+                backgroundColor: active ? c.accent : "transparent",
               }}
             >
               <Icon size={18} color={ink} strokeWidth={1.7} />
-              <Label size={14} color={ink}>
+              <Label
+                size={14}
+                font="Bold"
+                color={ink}
+                style={{ flexShrink: 1, textAlign: "center" }}
+              >
                 {name}
               </Label>
             </Pressable>
@@ -196,40 +212,50 @@ function Library({ archive }: { archive: boolean }) {
   ];
   return (
     <>
-      <View
-        style={{ ...row, gap: 10, paddingHorizontal: 4, marginVertical: 4 }}
-      >
-        <View style={{ flex: 1, gap: 4 }}>
-          <Label size={compact ? 25 : 29} font="Serif">
+      <View style={{ ...row, gap: 12, flexWrap: "wrap" }}>
+        <View style={{ flexGrow: 1, flexBasis: 130, gap: 5 }}>
+          <Label size={compact ? 26 : 31} font="Serif">
             {archive ? "Archive" : "Your Notebook"}
           </Label>
           <Label size={14} color={c.sub}>
             {archive
-              ? "Revisit notes you’ve set aside."
-              : "Capture ideas, plans and everything in between."}
+              ? "Archived notes and trash"
+              : rows.length > limit
+                ? limit + "+ notes"
+                : rows.length + (rows.length === 1 ? " note" : " notes")}
+            {!archive && (query || tag || folder || shelf !== "All")
+              ? " found"
+              : ""}
           </Label>
         </View>
         {!archive && (
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="New note"
             onPress={() => editor("Note")}
-            style={{
+            style={({ pressed }) => ({
               ...row,
-              backgroundColor: "#503628",
-              borderRadius: 24,
-              minHeight: 44,
+              gap: 5,
+              backgroundColor: c.accent,
+              borderRadius: 23,
               paddingHorizontal: 15,
-              gap: 4,
-            }}
+              minHeight: 46,
+              opacity: pressed ? 0.75 : 1,
+            })}
           >
-            <Plus size={16} color="#fff7ef" />
-            <Label size={15} color="#fff7ef">
+            <Plus color={c.night ? c.bg : c.paper} size={18} />
+            <Label size={15} color={c.night ? c.bg : c.paper} font="Bold">
               Note
             </Label>
           </Pressable>
         )}
       </View>
-      {!archive && <Picture id="books" ratio={2.8} />}
+      {!archive &&
+        !query &&
+        !searchFocused &&
+        shelf === "All" &&
+        !tag &&
+        !folder && <Picture id="books" ratio={3.7} />}
       <View
         style={{
           ...row,
@@ -301,7 +327,7 @@ function Library({ archive }: { archive: boolean }) {
                 borderWidth: 1,
                 borderColor: active ? c.clay + "33" : c.line,
                 backgroundColor: active ? c.clay + "22" : c.paper,
-                minHeight: 39,
+                minHeight: 44,
                 borderRadius: 22,
                 justifyContent: "center",
                 paddingHorizontal: 7,
@@ -418,15 +444,13 @@ function Library({ archive }: { archive: boolean }) {
           month: "short",
           year: "numeric",
         });
-        const Icon = r.pinned
-          ? Pin
+        const tint = r.pinned
+          ? c.accent
           : r.favourite
-            ? Star
-            : /book|read/i.test(title)
-              ? BookOpen
-              : /idea/i.test(title)
-                ? Lightbulb
-                : FileText;
+            ? c.lavender
+            : preview.some((l) => l.type === "check")
+              ? c.sage
+              : c.sky;
         const edit = () => editor("Note", r.id);
         return (
           <Card key={r.id}>
@@ -440,10 +464,15 @@ function Library({ archive }: { archive: boolean }) {
                 <Label
                   size={11}
                   font="Bold"
-                  color={c.accent}
-                  style={{ letterSpacing: 1 }}
+                  color={tint}
+                  style={{ letterSpacing: 0.8 }}
                 >
-                  {[r.folder, r.favourite ? "Favourite" : "", date]
+                  {[
+                    r.pinned ? "Pinned" : "",
+                    r.folder,
+                    r.favourite ? "Favourite" : "",
+                    date,
+                  ]
                     .filter(Boolean)
                     .join("  ·  ")
                     .toUpperCase()}
@@ -459,9 +488,15 @@ function Library({ archive }: { archive: boolean }) {
                   onPress={() =>
                     update(() => changePreview(sql, p.id, r, "pin"))
                   }
-                  style={{ ...center, width: 42, height: 44 }}
+                  style={{
+                    ...center,
+                    width: 44,
+                    height: 44,
+                    borderRadius: 16,
+                    backgroundColor: tint + "14",
+                  }}
                 >
-                  <Icon
+                  <Pin
                     size={19}
                     color={r.pinned ? c.accent : c.sub}
                     fill={r.pinned ? c.accent : "none"}
@@ -470,7 +505,7 @@ function Library({ archive }: { archive: boolean }) {
               )}
             </View>
             {!!preview.length && (
-              <View style={{ gap: 2 }}>
+              <View style={{ gap: 4 }}>
                 {preview.map((l) => {
                   const check = l.type === "check";
                   return (
@@ -487,7 +522,7 @@ function Library({ archive }: { archive: boolean }) {
                               update(() => changePreview(sql, p.id, r, l.index))
                           : edit
                       }
-                      style={{ ...row, gap: 9, minHeight: check ? 33 : 20 }}
+                      style={{ ...row, gap: 9, minHeight: check ? 44 : 20 }}
                     >
                       {check && (
                         <View
@@ -507,8 +542,14 @@ function Library({ archive }: { archive: boolean }) {
                         </View>
                       )}
                       <Label
-                        style={{ flex: 1 }}
-                        size={14}
+                        style={{
+                          flex: 1,
+                          lineHeight: 21,
+                          textDecorationLine: l.checked
+                            ? "line-through"
+                            : "none",
+                        }}
+                        size={15}
                         lines={preview.length === 1 ? 3 : 2}
                         color={c.sub}
                       >
@@ -522,12 +563,25 @@ function Library({ archive }: { archive: boolean }) {
               </View>
             )}
             {!!r.tags && (
-              <Label color={c.accent} lines={2}>
-                {r.tags
-                  .split(", ")
-                  .map((t) => "#" + t)
-                  .join("   ")}
-              </Label>
+              <View style={{ ...row, flexWrap: "wrap", gap: 6 }}>
+                {r.tags.split(", ").map((t) => (
+                  <Label
+                    key={t}
+                    lines={2}
+                    color={tint}
+                    font="Bold"
+                    style={{
+                      backgroundColor: tint + "14",
+                      borderRadius: 9,
+                      paddingHorizontal: 9,
+                      paddingVertical: 5,
+                      maxWidth: "100%",
+                    }}
+                  >
+                    #{t}
+                  </Label>
+                ))}
+              </View>
             )}
             {(trash || archive) && (
               <Button
@@ -737,27 +791,62 @@ function Review() {
     </>
   );
 }
-function Match({ text, q }: { text: string; q: string }) {
+function Match({
+  text,
+  q,
+  secondary = false,
+}: {
+  text: string;
+  q: string;
+  secondary?: boolean;
+}) {
   const c = useColors(),
     i = text.toLowerCase().indexOf(q.toLowerCase());
-  if (i < 0) return <Type>{text.slice(0, 80)}</Type>;
+  const style = {
+    fontSize: secondary ? 14 : 16,
+    fontFamily: secondary ? "Sans" : "Bold",
+    color: secondary ? c.sub : c.ink,
+    lineHeight: 21,
+  };
+  if (i < 0)
+    return (
+      <Text numberOfLines={2} style={style}>
+        {text.slice(0, 80)}
+      </Text>
+    );
   return (
-    <Type>
+    <Text numberOfLines={3} style={style}>
       {i > 30 ? "…" : ""}
       {text.slice(Math.max(0, i - 30), i)}
       <Text
         style={{
           color: c.accent,
           fontFamily: "Bold",
-          textDecorationLine: "underline",
+          backgroundColor: c.accent + "18",
         }}
       >
         {text.slice(i, i + q.length)}
       </Text>
       {text.slice(i + q.length, i + q.length + 55)}
-    </Type>
+    </Text>
   );
 }
+const groupIcons = {
+  Client: Users,
+  Freelance: BriefcaseBusiness,
+  Application: GraduationCap,
+  Learning: BookOpen,
+  Habits: Leaf,
+  Focus: Timer,
+  Note: Notebook,
+  Task: SquareCheck,
+  Project: Folder,
+  Event: CalendarDays,
+  Account: Wallet,
+  Transaction: Wallet,
+  Reminder: Bell,
+  Journal: BookOpen,
+};
 export function Search({ sheet = false }: { sheet?: boolean } = {}) {
   const hidden = useStyle().balances === "Hidden";
   const {
@@ -805,6 +894,10 @@ export function Search({ sheet = false }: { sheet?: boolean } = {}) {
       {!sheet && <Type kind="title">Search DayOS</Type>}
       <Field
         label="Search all records"
+        placeholder="Notes, tasks, payments…"
+        icon={SearchIcon}
+        returnKeyType="search"
+        autoCapitalize="none"
         value={term}
         maxLength={100}
         onChangeText={(s) => {
@@ -818,15 +911,15 @@ export function Search({ sheet = false }: { sheet?: boolean } = {}) {
         }}
       />
       <Row>
-        <Button
-          quiet
+        <SmallAction
+          icon={SlidersHorizontal}
           label={group || "All categories"}
           onPress={() => toggle(!options)}
         />
         {!!term && (
-          <Button
+          <SmallAction
+            icon={X}
             label="Clear"
-            quiet
             onPress={() => {
               find("");
               view("");
@@ -880,20 +973,33 @@ export function Search({ sheet = false }: { sheet?: boolean } = {}) {
         <>
           {!!prior.length && (
             <>
-              <Type kind="section">Recent searches</Type>
+              <View
+                style={{
+                  ...row,
+                  justifyContent: "space-between",
+                  gap: 6,
+                  flexWrap: "wrap",
+                }}
+              >
+                <Type kind="section">Recent searches</Type>
+                <SmallAction
+                  label="Clear history"
+                  onPress={() => {
+                    clearRecent(sql);
+                    update((n) => n + 1);
+                  }}
+                />
+              </View>
               <Row>
                 {prior.map((x) => (
-                  <Button quiet key={x} label={x} onPress={() => find(x)} />
+                  <SmallAction
+                    icon={Clock3}
+                    key={x}
+                    label={x}
+                    onPress={() => find(x)}
+                  />
                 ))}
               </Row>
-              <Button
-                quiet
-                label="Clear history"
-                onPress={() => {
-                  clearRecent(sql);
-                  update((n) => n + 1);
-                }}
-              />
             </>
           )}
           {!!examples.length && (
@@ -901,9 +1007,9 @@ export function Search({ sheet = false }: { sheet?: boolean } = {}) {
               <Type kind="section">Try searching for</Type>
               <Row>
                 {examples.map((x) => (
-                  <Button
+                  <SmallAction
+                    icon={ArrowUpRight}
                     key={x}
-                    quiet
                     label={x}
                     onPress={() => {
                       filter(undefined);
@@ -923,32 +1029,54 @@ export function Search({ sheet = false }: { sheet?: boolean } = {}) {
         </>
       )}
       {!!q && !hits.length && (
-        <Type tone="sub">No matches. Try a shorter phrase.</Type>
+        <Card>
+          <Type kind="section">No matches</Type>
+          <Type tone="sub">
+            Try a shorter phrase or choose another category.
+          </Type>
+          {group && (
+            <SmallAction
+              label="Search all categories"
+              onPress={() => filter(undefined)}
+            />
+          )}
+        </Card>
       )}
       {groups.map((k) => {
         const list = hits.filter((h) => h.kind === k);
         return (
           !!list.length && (
             <View key={k} style={{ gap: 8 }}>
-              <Type kind="section">{k}</Type>
+              <View style={{ ...row, gap: 8 }}>
+                <Type kind="section">{k}</Type>
+                <Label font="Bold" color={color.accent}>
+                  {Math.min(list.length, limit)}
+                  {list.length > limit ? "+" : ""}
+                </Label>
+              </View>
               {list.slice(0, limit).map((r) => (
-                <Pressable
+                <RecordRow
                   key={r.id}
-                  accessibilityRole="button"
+                  icon={groupIcons[k]}
+                  tint={
+                    k === "Note"
+                      ? "lavender"
+                      : k === "Task"
+                        ? "sage"
+                        : k === "Event"
+                          ? "sky"
+                          : "accent"
+                  }
+                  title={<Match text={r.title} q={q} />}
+                  detail={
+                    r.detail &&
+                    r.detail !== r.title &&
+                    !(hidden && r.kind === "Transaction") ? (
+                      <Match text={r.detail} q={q} secondary />
+                    ) : null
+                  }
                   onPress={() => open(r)}
-                  style={{
-                    paddingVertical: 10,
-                    gap: 4,
-                    minHeight: 48,
-                    borderTopWidth: 1,
-                    borderColor: color.line,
-                  }}
-                >
-                  <Match text={r.title} q={q} />
-                  {!!r.detail && r.detail !== r.title && (
-                    <Match text={r.detail} q={q} />
-                  )}
-                </Pressable>
+                />
               ))}
               {list.length > limit && (
                 <Button

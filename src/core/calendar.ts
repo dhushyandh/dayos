@@ -230,6 +230,7 @@ export function conflicts(sql: DB, d: EventDraft, id?: string) {
   return hits;
 }
 export type Item = {
+  block?: { start: number; end: number };
   day: string;
   id: string;
   title: string;
@@ -301,6 +302,12 @@ export function agenda(sql: DB, from: string, to: string, query = "") {
           id: e.id,
           title: e.title,
           kind: "Event",
+          block: e.starts
+            ? {
+                start: new Date(day + "T" + e.starts).getTime(),
+                end: new Date(last + "T" + e.ends).getTime(),
+              }
+            : undefined,
           detail,
           colour: e.colour,
         });

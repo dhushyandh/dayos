@@ -1,5 +1,7 @@
 import type { SQLiteDatabase as DB } from "expo-sqlite";
 import { visible, type Appearance, type Widget } from "./appearance";
+import { plus } from "./planning";
+import { localDay } from "./session";
 import { agenda } from "./calendar";
 import { scheduled } from "./habits";
 import { tasks, overdueCount } from "./tasks";
@@ -128,4 +130,39 @@ export function eventLength(time: string) {
     Number(match[4]) -
     Number(match[2]);
   return minutes > 0 ? minutes + " min" : "";
+}
+
+// Offer one option, never reserve time or change a deadline without user action.
+export function nextAction(
+  sql: DB,
+  items: ReturnType<typeof schedule>,
+  now: number,
+) {
+  const day = localDay(new Date(now));
+  let until = Math.min(
+    now + 60 * 60000,
+    new Date(plus(day, 1) + "T00:00").getTime(),
+  );
+  for (const { block } of items) {
+    if (!block || block.end <= now) continue;
+    if (block.start <= now) return null;
+    until = Math.min(until, block.start);
+  }
+  const available = Math.floor((until - now) / 60000);
+  if (available < 1) return null;
+  const choice = sql.getFirstSync<{
+    id: string;
+    title: string;
+    minutes: number;
+    priority: string;
+    due: string;
+  }>(
+    `SELECT d.id,e.body title,d.minutes,d.priority,d.due FROM task_details d JOIN entries e ON e.id=d.id
+ WHERE e.done=0 AND d.status<>'Cancelled' AND d.due<>'' AND d.due<=? AND d.start<=? AND d.minutes BETWEEN 1 AND ?
+ ORDER BY CASE d.priority WHEN 'Urgent' THEN 0 WHEN 'High' THEN 1 WHEN 'Normal' THEN 2 ELSE 3 END,d.due,d.position,d.id LIMIT 1`,
+    day,
+    day,
+    available,
+  );
+  return choice ? { ...choice, available } : null;
 }

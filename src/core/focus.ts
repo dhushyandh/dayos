@@ -234,6 +234,19 @@ export function links(sql: DB) {
     ),
   };
 }
+export function estimateBalance(minutes: number, ms: number, done: boolean) {
+  if (!minutes) return "";
+  const delta = minutes * 60000 - ms;
+  if (!delta) return "On estimate";
+  return (
+    display(Math.abs(delta)) +
+    (delta < 0
+      ? " over estimate"
+      : done
+        ? " under estimate"
+        : " remaining in estimate")
+  );
+}
 export function insights(
   sql: DB,
   today: string,
@@ -241,7 +254,8 @@ export function insights(
   first: "Monday" | "Sunday" = "Monday",
 ) {
   const from = weekStart(today, first),
-    to = plus(from, 6);
+    to = plus(from, 6),
+    previousStart = plus(from, -7);
   const midnight = (day: string) => new Date(day + "T00:00").getTime();
   const segments = sql.getAllSync<{
     start: number;
@@ -249,7 +263,7 @@ export function insights(
     category: string;
   }>(
     "SELECT g.start,g.finish,f.category FROM focus_segments g JOIN focus_sessions f ON f.id=g.session WHERE f.mode NOT IN ('Short break','Long break') AND g.finish>? AND g.start<?",
-    midnight(from),
+    midnight(previousStart),
     midnight(plus(to, 1)),
   );
   const current = active(sql);
@@ -259,14 +273,14 @@ export function insights(
       start: current.running,
       finish: Math.min(now, deadline(current) ?? now),
     });
-  const logs = scheduled(sql, from, to);
+  const logs = scheduled(sql, previousStart, to);
   const completions = sql.getAllSync<{ completed: number }>(
     "SELECT completed FROM task_details WHERE completed>=? AND completed<?",
-    midnight(from),
+    midnight(previousStart),
     midnight(plus(to, 1)),
   );
-  const rows = Array.from({ length: 7 }, (_, i) => {
-    const day = plus(from, i),
+  const fortnight = Array.from({ length: 14 }, (_, i) => {
+    const day = plus(previousStart, i),
       start = midnight(day),
       end = midnight(plus(day, 1));
     const time = (category: string) =>
@@ -293,9 +307,24 @@ export function insights(
       scheduled: due.length,
     };
   });
+  const rows = fortnight.slice(7);
   const through = rows.filter((r) => r.day <= today);
   const sum = (key: "study" | "work" | "ms" | "tasks" | "done" | "scheduled") =>
     through.reduce((s, r) => s + r[key], 0);
+  const previous = fortnight.slice(0, through.length);
+  const prior = (key: "ms" | "tasks" | "done" | "scheduled") =>
+    previous.reduce((s, r) => s + r[key], 0);
+  const change = {
+    minutes: Math.round(sum("ms") / 60000) - Math.round(prior("ms") / 60000),
+    tasks: sum("tasks") - prior("tasks"),
+    habitPoints:
+      sum("scheduled") && prior("scheduled")
+        ? Math.round(
+            (100 * sum("done")) / sum("scheduled") -
+              (100 * prior("done")) / prior("scheduled"),
+          )
+        : null,
+  };
   const peak = through.reduce((a, b) => (b.ms > a.ms ? b : a));
   const tasks = sql.getFirstSync<{
     total: number;
@@ -307,6 +336,7 @@ export function insights(
   )!;
   return {
     rows,
+    change,
     today: through[through.length - 1]!,
     peak,
     work: sum("work"),

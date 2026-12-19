@@ -220,3 +220,11 @@ Use a dedicated test device and disposable records. Leave the owner's installati
 - Check Search category filters, recent queries, clear history, protected journal exclusion and hidden transaction amounts. Open a search result and return without losing the query.
 - Compare Upcoming and History across local midnight in both clock formats. Verify readable names, unread filtering, read and delete actions, pagination and notification deep links. Confirm system notifications retain the existing privacy preferences.
 - On a test profile pick camera JPEG, PNG, WebP, GIF, HEIC and AVIF where the OS supports them. Try a 10 MiB original and another one byte over, corrupt data, cancellation, lock interruptions and low memory. Confirm inline feedback, removal and replacement. Reopen offline, check Today and More, then verify that a different restored profile cannot see the previous photo. No automatic conversion or animated playback is guaranteed.
+
+## Productivity upgrade · physical Android checks pending
+
+- Move a weekly 09:00 task to today after 09:00. Confirm one catch-up alert survives a restart, then complete it and check the next occurrence at 09:00. Test cancellation and a muted task category.
+- With quiet hours 22:00–07:00, set an event for 22:30 with both 10-minute and at-start alerts. Expect one notification at 07:00. A different event at that time must still alert separately. Check dismissal and snooze.
+- Open Planner → Agenda before and during overlapping events. Check suggestions with short, long and unestimated tasks. Verify the offered task opens its details and no deadline changes automatically.
+- From Today → Tasks → Wrap up today, move only selected items to tomorrow, reopen offline and verify Today, Agenda and Weekly review agree. Check at 320–430 dp, larger fonts and both themes.
+- Pause and resume linked focus, then end over estimate. Check task detail and the same-weekday comparison across midnight and both week-start settings.

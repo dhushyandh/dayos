@@ -286,6 +286,33 @@ export async function reconcile(
         desired.set(j.id, { ...j, fire: quiet(j.fire, config) });
     }
   }
+  // Multiple offsets for one occurrence can land at the same quiet-hours boundary.
+  if (scope === "calendar") {
+    const slot = (j: Job) =>
+      JSON.stringify([j.record, j.revision, j.day, j.fire]);
+    const blocked = new Set(
+      records
+        .filter(
+          (j) => j.kind === "Event" && (j.state === "Dismissed" || j.snoozed),
+        )
+        .map((j) => slot({ ...j, fire: quiet(j.nominal ?? j.fire, config) })),
+    );
+    const chosen = new Map<string, Job>();
+    for (const j of desired.values()) {
+      if (j.kind !== "Event") continue;
+      const key = slot(j),
+        prior = chosen.get(key);
+      if (
+        (!j.snoozed && blocked.has(key)) ||
+        (prior && (prior.nominal ?? prior.fire) <= (j.nominal ?? j.fire))
+      ) {
+        desired.delete(j.id);
+        continue;
+      }
+      if (prior) desired.delete(prior.id);
+      chosen.set(key, j);
+    }
+  }
   for (const id of native) {
     const next = desired.get(id),
       prev = saved.get(id);

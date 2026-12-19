@@ -311,6 +311,22 @@ export function reschedule(sql: DB, ids: string[], due: string, now?: number) {
           throw new InputError(
             "Choose tomorrow or edit the reminder before moving this task.",
           );
+        if (t.repeat !== "Never") {
+          // Reuse the local snooze queue so this catch-up never changes the series.
+          const nominal = new Date(due + "T" + t.remind).getTime();
+          sql.runSync(
+            `INSERT INTO notification_jobs(id,scope,kind,record,day,fire,nominal,state,revision,snoozed)
+           VALUES(?,'task','Task',?,?,?,?,'Pending',?,1)
+           ON CONFLICT(id) DO UPDATE SET fire=excluded.fire,state='Pending',snoozed=1`,
+            "dayos-task-" + id + "-" + nominal,
+            id,
+            due,
+            new Date(due + "T" + adjusted).getTime(),
+            nominal,
+            t.remind,
+          );
+          remind = t.remind;
+        }
       }
       sql.runSync(
         "UPDATE task_details SET due=?,anchor=?,start=?,remind=?,status=CASE WHEN status='Inbox' THEN 'To do' ELSE status END, pristine=0 WHERE id=?",
@@ -536,7 +552,7 @@ export function reorder(sql: DB, a: string, b: string) {
   });
 }
 export type Filter = {
-  view: Scope;
+  view: Scope | "Wrap up";
   priority?: string;
   project?: string;
   label?: string;
@@ -573,7 +589,8 @@ export function overdueCount(sql: DB, today: string) {
 }
 export function tasks(sql: DB, today: string, f: Filter) {
   const open = "e.done=0 AND d.status<>'Cancelled'";
-  const scopes: Record<Scope, string> = {
+  const scopes: Record<Filter["view"], string> = {
+    "Wrap up": open + " AND d.due<>'' AND d.due<=?",
     Today: "d.status<>'Cancelled' AND d.due=?",
     Upcoming: open + " AND d.due>?",
     Overdue: open + " AND d.due<>'' AND d.due<?",
@@ -584,7 +601,8 @@ export function tasks(sql: DB, today: string, f: Filter) {
   };
   const where = [scopes[f.view]],
     args: string[] = [];
-  if (["Today", "Upcoming", "Overdue"].includes(f.view)) args.push(today);
+  if (["Today", "Upcoming", "Overdue", "Wrap up"].includes(f.view))
+    args.push(today);
   if (f.through) {
     where.push("d.due<=?");
     args.push(f.through);

@@ -835,6 +835,17 @@ export function Tile({
             </Label>
           </Pressable>
         )}
+        {!planner && (late > 0 || done < rows.length) && (
+          <Pressable
+            accessibilityRole="button"
+            style={{ minHeight: 44, justifyContent: "center" }}
+            onPress={() => editor("Weekly review", "wrap")}
+          >
+            <Label size={small} font="Bold" color={c.accent}>
+              Wrap up today · {late + rows.length - done} unfinished ›
+            </Label>
+          </Pressable>
+        )}
         {!rows.length &&
           (planner ? (
             <Label color={c.sub}>No tasks due.</Label>

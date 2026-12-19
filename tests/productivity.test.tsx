@@ -14,6 +14,7 @@ import {
 import {
   active,
   focusedTime,
+  estimateBalance,
   history,
   preferences,
   startFocus,
@@ -447,4 +448,35 @@ test("new weekly habit follows the Agenda start date", async () => {
     weekdays: 2,
     frequency: "Weekly",
   });
+});
+test("estimated effort distinguishes unfinished time, early completion, overruns and missing estimates", () => {
+  expect(estimateBalance(0, minute, false)).toBe("");
+  expect(estimateBalance(10, 9 * minute, false)).toBe(
+    "01:00 remaining in estimate",
+  );
+  expect(estimateBalance(10, 9 * minute, true)).toBe("01:00 under estimate");
+  expect(estimateBalance(10, 10 * minute, true)).toBe("On estimate");
+  expect(estimateBalance(10, 12 * minute, true)).toBe("02:00 over estimate");
+});
+test("weekly deltas exclude later weekdays and handle empty habit denominators", () => {
+  const earlier = new Date(plus(day, -7) + "T10:00").getTime();
+  for (const time of [earlier, earlier + 86400000]) {
+    startFocus(sql, work, preferences(sql), time);
+    recover(sql, time + 26 * minute);
+  }
+  complete(sql, ["t"], true, day);
+  sql.runSync("UPDATE task_details SET completed=? WHERE id='t'", now);
+  expect(insights(sql, day, now, "Sunday").change).toEqual({
+    minutes: -25,
+    tasks: 1,
+    habitPoints: null,
+  });
+});
+test("habit comparison uses each week's scheduled days as the denominator", () => {
+  const start = plus(day, -8);
+  const id = saveHabit(sql, { ...reading, start }, start);
+  log(id, -8);
+  log(id, -7);
+  log(id, 0);
+  expect(insights(sql, day, now).change.habitPoints).toBe(-50);
 });

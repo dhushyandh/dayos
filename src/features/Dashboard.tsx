@@ -209,6 +209,7 @@ export function Header({
           onPress={() => show("Profile")}
         >
           <Image
+            resizeMethod="resize"
             source={photo ? { uri: photo } : require("../../assets/hills.webp")}
             style={{ width: 33, height: 33, borderRadius: 18 }}
           />

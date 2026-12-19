@@ -1,3 +1,12 @@
+import { Settings } from "../src/features/Settings";
+import { getDocumentAsync } from "expo-document-picker";
+import { Alerts } from "../src/features/calendar/Alerts";
+import {
+  photoSizeError,
+  photoLimit,
+  photoURI,
+  validPhoto,
+} from "../src/core/photo";
 import { AppState } from "react-native";
 import { UnlockScreen } from "../src/features/UnlockScreen";
 import { AppLockSettings } from "../src/features/AppLockSettings";
@@ -17,6 +26,7 @@ import {
   checklist,
   schedule,
   homeWidgets,
+  alertHistory,
 } from "../src/core/dashboard";
 import {
   local,
@@ -25,6 +35,7 @@ import {
   usage,
   summary,
   avatar,
+  markRead,
 } from "../src/core/local";
 import { appointment, profit } from "../src/core/work";
 import { balances, saveTransaction } from "../src/core/ledger";
@@ -68,7 +79,23 @@ import { goals } from "../src/core/planning";
 jest.mock("react-native-safe-area-context", () => ({
   SafeAreaView: jest.requireActual("react-native").View,
 }));
-jest.mock("expo-document-picker", () => ({}));
+jest.mock("expo-document-picker", () => ({ getDocumentAsync: jest.fn() }));
+jest.mock("expo-application", () => ({}));
+jest.mock("expo-updates", () => ({}));
+jest.mock("expo-file-system", () => ({
+  Paths: { cache: { uri: "file:///cache/" } },
+  File: class {
+    uri: string;
+    size = 10485761;
+    exists = true;
+    constructor(uri: string) {
+      this.uri = uri;
+    }
+    delete() {
+      this.exists = false;
+    }
+  },
+}));
 jest.mock("expo-notifications", () => ({}));
 jest.mock("../src/core/device", () => ({
   verify: jest.fn(),
@@ -921,4 +948,102 @@ test("launch only needs verification and disabling biometrics leaves a PIN intac
   } finally {
     AppState.currentState = initial;
   }
+});
+
+test("photo input allows device image types up to the exact limit, preserving the previous photo on rejection", () => {
+  expect(photoSizeError(0)).toMatch(/empty/);
+  expect(photoSizeError(photoLimit)).toBe("");
+  expect(photoSizeError(photoLimit + 1)).toMatch(/10 MB/);
+  const webp = photoURI("UklGRgAAAABXRUJQ", undefined);
+  expect(webp.startsWith("data:image/webp;")).toBe(true);
+  expect(photoURI("R0lGODlh", undefined)).toContain("image/gif");
+  expect(photoURI("iVBORw0KGgo=", undefined)).toContain("image/png");
+  expect(photoURI("/9j/AAAA", undefined)).toContain("image/jpeg");
+  expect(() => photoURI("AAAA", "text/plain")).toThrow();
+  expect(validPhoto("data:image/png;base64,%%%%")).toBe(false);
+  const info = local(sql);
+  savePersonal(sql, "p", "Owner", info, webp);
+  expect(avatar(sql)).toBe(webp);
+  const exact = photoURI(
+    Buffer.alloc(photoLimit).toString("base64"),
+    "image/heic",
+  );
+  expect(validPhoto(exact)).toBe(true);
+  expect(() =>
+    savePersonal(sql, "p", "Rejected", info, exact.slice(0, -2) + "A="),
+  ).toThrow();
+  expect(avatar(sql)).toBe(webp);
+  expect(snapshotText(sql)).not.toContain(webp);
+  sql.execSync(
+    "BEGIN;PRAGMA defer_foreign_keys=ON;UPDATE profile SET id='other'",
+  );
+  try {
+    expect(avatar(sql)).toBe("");
+  } finally {
+    sql.execSync("ROLLBACK");
+  }
+  expect(avatar(sql)).toBe(webp);
+  savePersonal(sql, "p", "Owner", info, "");
+  expect(avatar(sql)).toBe("");
+});
+test("alerts separate the record, time and state and let users filter unread history", async () => {
+  const now = Date.now();
+  sql.runSync(
+    "INSERT INTO notification_jobs(id,scope,kind,record,day,fire,state,revision) VALUES('up','task','Task','t','2026-12-15',?,'Scheduled','')",
+    now + 600000,
+  );
+  for (let i = 0; i < 2; i++)
+    sql.runSync(
+      "INSERT INTO notification_history(job,action,created) VALUES('up','Opened',?)",
+      now - i * 86400000,
+    );
+  const log = alertHistory(sql, 1, false);
+  expect(log).toMatchObject([{ title: "Call studio", created: now, seen: 0 }]);
+  markRead(sql, log[0]!.id);
+  expect(alertHistory(sql, 24, true)).toHaveLength(1);
+  await render(
+    <Session.Provider value={value()}>
+      <Alerts />
+    </Session.Provider>,
+  );
+  expect(screen.getByText("Call studio")).toBeTruthy();
+  expect(screen.getByText("Task · Scheduled")).toBeTruthy();
+  await fireEvent.press(screen.getByText("History"));
+  expect(screen.getAllByText("Call studio")).toHaveLength(2);
+  await fireEvent.press(screen.getByText("Unread"));
+  expect(screen.getAllByText("Call studio")).toHaveLength(1);
+  await fireEvent.press(screen.getByText("Call studio"));
+  expect(useSheet.getState()).toMatchObject({ mode: "Notice", target: "up" });
+  expect(alertHistory(sql, 24, true)).toEqual([]);
+});
+test("edit profile accepts the image family and shows the size error next to the picker", async () => {
+  const session = value();
+  session.p.name = "Owner";
+  session.p.created = 1;
+  session.p.id = "p";
+  useSheet.getState().show("Edit profile");
+  const dirty = { current: false };
+  jest.mocked(getDocumentAsync).mockResolvedValueOnce({
+    canceled: false,
+    assets: [
+      {
+        uri: "file:///cache/sample.webp",
+        mimeType: "image/webp",
+        name: "sample.webp",
+        lastModified: 1,
+      },
+    ],
+  });
+  await render(
+    <Session.Provider value={session}>
+      <Settings group="Profile" dirty={dirty} />
+    </Session.Provider>,
+  );
+  await fireEvent.press(screen.getByText("Choose photo"));
+  expect(getDocumentAsync).toHaveBeenCalledWith(
+    expect.objectContaining({ type: "image/*" }),
+  );
+  expect(screen.getByText(/over 10 MB/)).toBeTruthy();
+  expect(dirty.current).toBe(false);
+  expect(avatar(sql)).toBe("");
 });

@@ -213,3 +213,10 @@ Use a dedicated test device and disposable records. Leave the owner's installati
 2. Under More → Security & privacy select Only on launch. Cancel verification, then confirm the previous delay still applies. Verify with a valid PIN or biometrics. Return after several minutes with the process alive and check that the same page remains visible. Force-stop and reopen to verify the cold-start gate.
 3. Test PIN only, biometric only, both and neither. Cancel Android authentication and check that access stays blocked. Switch between methods, background the PIN screen and verify typed digits are cleared. Confirm incorrect PIN throttling, successful retry and that removing one method leaves the other active.
 4. Check the centered DayOS unlock card in light and dark mode with keyboard up, large text and TalkBack at 320–430 dp. The system biometric prompt follows Android's own layout. Verify existing encrypted records and the independent journal lock remain intact.
+
+### December 19 · Mobile screen review
+
+- On a signed Android installation try light and dark themes at 320, 360, 390 and 430 dp and large text. Check long Tamil and English note titles, tags, checklist toggles, pinning, archive restore, and empty searches. Use each Workspace tab and open linked tasks, events and notes.
+- Check Search category filters, recent queries, clear history, protected journal exclusion and hidden transaction amounts. Open a search result and return without losing the query.
+- Compare Upcoming and History across local midnight in both clock formats. Verify readable names, unread filtering, read and delete actions, pagination and notification deep links. Confirm system notifications retain the existing privacy preferences.
+- On a test profile pick camera JPEG, PNG, WebP, GIF, HEIC and AVIF where the OS supports them. Try a 10 MiB original and another one byte over, corrupt data, cancellation, lock interruptions and low memory. Confirm inline feedback, removal and replacement. Reopen offline, check Today and More, then verify that a different restored profile cannot see the previous photo. No automatic conversion or animated playback is guaranteed.

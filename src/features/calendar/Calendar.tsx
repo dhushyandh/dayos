@@ -12,6 +12,7 @@ import {
   Choices,
   useColors,
 } from "../../shared/ui";
+import { saved } from "../../shared/feedback";
 import { appointment } from "../../core/work";
 import { useNotificationAccess } from "../../shared/useNotificationAccess";
 import { useState } from "react";
@@ -26,9 +27,11 @@ import { commitTime } from "../../core/timeInput";
 import { useSession, useSheet, localDay } from "../../core/session";
 import {
   agenda,
+  suggestSlot,
   Item,
   events,
   saveEvent,
+  checkEventReminders,
   removeEvent,
   conflicts,
   fresh,
@@ -370,7 +373,8 @@ export function EventForm({ done }: { done: () => void }) {
   );
   const [d, set] = useState<EventDraft>(
       () =>
-        prior ?? {
+        prior ??
+        suggestSlot({
           ...fresh(initialDay || localDay(new Date()), prefs(sql).lead),
           project: initialProject ?? null,
           ...(mode === "Reminder"
@@ -384,7 +388,7 @@ export function EventForm({ done }: { done: () => void }) {
                 purpose,
               )
             : {}),
-        },
+        }),
     ),
     { step, openStep, back: goBack } = useSheet(),
     [error, warn] = useState("");
@@ -399,7 +403,13 @@ export function EventForm({ done }: { done: () => void }) {
   }
   function commit(next = d) {
     try {
+      checkEventReminders(next, prior);
       saveEvent(sql, next, prior);
+      saved(
+        next.start === localDay(new Date())
+          ? "Saved to Today · Agenda"
+          : "Saved to calendar · " + next.start,
+      );
       done();
     } catch (e) {
       warn(message(e));

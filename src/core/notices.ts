@@ -8,7 +8,7 @@ import { scheduled, habits, timeline } from "./habits";
 import { active, deadline } from "./focus";
 import type { SQLiteDatabase as DB } from "expo-sqlite";
 import * as N from "expo-notifications";
-import { clock, events, occurrences, leads, times } from "./calendar";
+import { clock, events, occurrences, eventFire, times } from "./calendar";
 import { plus } from "./planning";
 import { localDay } from "./session";
 import { InputError } from "./ledger";
@@ -187,10 +187,13 @@ export function calendarJobs(sql: DB, now: number) {
     for (const { day } of occurrences(e, today, through)) {
       if (count >= 64) break;
       for (const offset of e.offsets) {
-        const start = new Date(day + "T" + (e.starts || "09:00"));
-        if (offset === "1 day") start.setDate(start.getDate() - 1);
-        else start.setMinutes(start.getMinutes() - leads[offset]);
-        add("Event", e.id, day, start.getTime(), String(e.updated));
+        add(
+          "Event",
+          e.id,
+          day,
+          eventFire(day, e.starts, offset),
+          String(e.updated),
+        );
         count++;
       }
     }

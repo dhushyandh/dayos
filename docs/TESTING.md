@@ -196,3 +196,13 @@ Use a **disposable** installation or a verified external encrypted backup, not p
 4. Type CLEAR, confirm the destructive action, unlock again if configured and verify empty records, search, attachments, history, jobs and active timer. Confirm native pending and delivered reminders no longer reference removed records. Existing daily reminder preferences may schedule new generic summaries.
 5. Confirm profile/avatar, appearance, notification permission/preferences, Google session, PIN, journal lock and backup history remain unchanged; restore a verified archive and confirm records reappear. Reload sample data after clearing and test a second clear.
 6. Repeat with light/dark mode and large fonts. Clearing is logical deletion inside SQLCipher, not a secure device wipe or removal of external backups.
+
+### December 19 · Today and reminder acceptance on signed Android
+
+Use a dedicated test device and disposable records. Leave the owner's installation and backups untouched. Record version, running update, device, Android version, local time and results.
+
+1. Start offline without selecting Planner. Quick-add a task with only a title. Verify it appears immediately on Today, opens by title and persists after process restart. Repeat with Inbox and Tomorrow. Check Weekly review and tomorrow's Agenda without counting either task as due today.
+2. Add a timed event, all-day event, active daily habit and additional goal. Check their names on Today, including after six items with Show more. Hide a widget, save another record and confirm the widget stays hidden until restored using Customize Today. Repeat at 320, 360, 390 and 430 dp with 140% font scale.
+3. Grant notifications once. After 09:00 add a reminder and check the proposed future time. Reject a past time and an elapsed one-off event lead. Verify delivery with the screen locked, snooze, open the correct record, then reschedule and confirm no stale or duplicate alert. Repeat with permission denied and after reboot.
+4. In Weekly review move overdue and undated tasks to today, tomorrow and a chosen date. Check counts, project, checklist, recurrence and alert times. Near midnight verify that a failed batch leaves all records untouched. Cross midnight and inspect both Today and Planner.
+5. Only on a separate empty test workspace, load sample data, then add a manual item. Verify both appear. Do not use Clear data to remove individual samples.

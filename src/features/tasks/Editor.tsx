@@ -23,7 +23,8 @@ import {
   blank,
   readDraft,
   task,
-  saveTask,
+  savePlannedTask,
+  suggestedReminder,
   phases,
   levels,
   rules,
@@ -324,13 +325,19 @@ export function TaskForm({ done }: { done: () => void }) {
     const next = { ...d, remind: commitTime(d.remind) };
     if (next.remind !== d.remind) set(next);
     try {
-      saveTask(c.sql, p.id, next, today, target);
+      savePlannedTask(c.sql, p.id, next, target);
     } catch (e) {
       saving.current = false;
       warn(message(e));
       return;
     }
-    saved(target ? "Task updated" : "Task created");
+    saved(
+      !next.due
+        ? "Saved to Inbox"
+        : next.due === today
+          ? "Saved to Today · Tasks"
+          : "Task saved · " + next.due,
+    );
     done();
   }
   if (step)
@@ -504,7 +511,10 @@ export function TaskForm({ done }: { done: () => void }) {
             onPress={async () => {
               try {
                 if (await reminders()) {
-                  change({ remind: "09:00" });
+                  const time = suggestedReminder(d.due);
+                  if (!time)
+                    return warn("Choose a later date for this reminder.");
+                  change({ remind: time });
                   return;
                 }
               } catch {}

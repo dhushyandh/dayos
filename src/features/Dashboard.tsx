@@ -53,13 +53,18 @@ import {
   backupDue,
   clockText,
   customize,
-  visible,
   type Widget,
 } from "../core/appearance";
 import { avatar, local, unread } from "../core/local";
 import { report, money, message } from "../core/ledger";
 import { goals, plus } from "../core/planning";
-import { checklist, schedule, routines, reminders } from "../core/dashboard";
+import {
+  homeWidgets,
+  checklist,
+  schedule,
+  routines,
+  reminders,
+} from "../core/dashboard";
 import { complete } from "../core/tasks";
 import { logHabit } from "../core/habits";
 import {
@@ -661,6 +666,16 @@ export function Tile({
     { show, editor } = useSheet(),
     size = wide ? 15 : 14,
     small = wide ? 13 : 12;
+  const [limit, setLimit] = useState(6);
+  function more(total: number, noun: string) {
+    return total > limit
+      ? empty("Show more " + noun + " · " + (total - limit) + " left", () =>
+          setLimit((n) => n + 12),
+        )
+      : limit > 6
+        ? empty("Show fewer " + noun, () => setLimit(6))
+        : null;
+  }
   function heading(
     Icon: LucideIcon,
     title: string,
@@ -721,9 +736,9 @@ export function Tile({
           empty("+ Schedule an event", () =>
             editor("Event", undefined, undefined, day),
           )}
-        {events.slice(0, 2).map((e, i) => (
+        {events.slice(0, limit).map((e, i) => (
           <Pressable
-            key={e.id}
+            key={e.kind + e.id}
             accessibilityRole="button"
             onPress={() =>
               editor(e.kind === "Event" ? "Event" : "Freelance", e.id)
@@ -736,10 +751,10 @@ export function Tile({
                   width: 7,
                   height: 7,
                   borderRadius: 5,
-                  backgroundColor: [c.clay, c.lavender, "#D8A36A"][i],
+                  backgroundColor: [c.clay, c.lavender, "#D8A36A"][i % 3],
                 }}
               />
-              {i < Math.min(1, events.length - 1) && (
+              {i < Math.min(limit, events.length) - 1 && (
                 <View
                   style={{
                     width: 1.5,
@@ -774,6 +789,11 @@ export function Tile({
             />
           </Pressable>
         ))}
+        {more(events.length, "events")}
+        {!!events.length &&
+          empty("+ Schedule an event", () =>
+            editor("Event", undefined, undefined, day),
+          )}
       </>
     );
   }
@@ -801,14 +821,16 @@ export function Tile({
             color={c.clay}
           />
         )}
-        {!planner && !!late && (
+        {!planner && (
           <Pressable
             accessibilityRole="button"
             style={{ minHeight: 44, justifyContent: "center" }}
             onPress={() => show("Weekly review")}
           >
             <Label size={small} color={c.accent}>
-              {late} overdue · Review tasks ›
+              {late
+                ? late + " overdue · Review tasks ›"
+                : "Plan the week · Review tasks ›"}
             </Label>
           </Pressable>
         )}
@@ -821,7 +843,7 @@ export function Tile({
             )
           ))}
         <View>
-          {rows.slice(0, planner ? 5 : 3).map((t, i) => (
+          {rows.slice(0, planner ? 5 : limit).map((t, i) => (
             <View key={t.id} style={row}>
               <Pressable
                 accessibilityRole="checkbox"
@@ -904,7 +926,14 @@ export function Tile({
             </View>
           ))}
         </View>
-        {rows.length > (planner ? 5 : 3) &&
+        {!planner && more(rows.length, "tasks")}
+        {!planner &&
+          !!rows.length &&
+          empty("+ Add a task", () =>
+            editor("Task", undefined, undefined, day),
+          )}
+        {planner &&
+          rows.length > 5 &&
           empty(
             "View all " + rows.length + " tasks ›",
             viewAll ?? (() => show("Today’s tasks")),
@@ -969,6 +998,27 @@ export function Tile({
         ) : (
           empty("+ Set a goal", () => show("New goal"))
         )}
+        {targets
+          .filter((g) => g.id !== goal?.id && !g.archived)
+          .slice(0, limit - 1)
+          .map((g) => (
+            <Pressable
+              key={g.id}
+              accessibilityRole="button"
+              onPress={() => editor("Goal details", g.id)}
+              style={{ ...row, minHeight: 44 }}
+            >
+              <Label style={{ flex: 1 }} lines={2}>
+                {g.name}
+              </Label>
+              {!hidden && <Label color={c.sub}>{g.percent}%</Label>}
+              <ChevronRight color={c.sub} size={16} />
+            </Pressable>
+          ))}
+        {more(
+          targets.filter((g) => !g.archived || g.id === goal?.id).length,
+          "goals",
+        )}
       </>
     );
   }
@@ -984,7 +1034,7 @@ export function Tile({
         )}
         {!rows.length && empty("+ Add a habit", () => show("Habit"))}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          {rows.slice(0, 3).map(({ habit: h, amount, target, done }, i) => {
+          {rows.slice(0, limit).map(({ habit: h, amount, target, done }, i) => {
             const Icon = {
                 Book: BookOpen,
                 Sun,
@@ -1071,8 +1121,8 @@ export function Tile({
             );
           })}
         </View>
-        {rows.length > 3 &&
-          empty("View all " + rows.length + " habits ›", () => show("Habits"))}
+        {more(rows.length, "habits")}
+        {!!rows.length && empty("+ Add a habit", () => show("Habit"))}
       </>
     );
   }
@@ -1083,12 +1133,12 @@ export function Tile({
         <FocusClock />
       </>
     );
-  const jobs = reminders(sql, now);
+  const jobs = reminders(sql, now, limit + 1);
   return (
     <>
       {heading(Bell, "Reminders", () => show("Alerts"), "View All")}
       {!jobs.length && empty("No upcoming alerts", () => show("Alerts"))}
-      {jobs.map((j) => {
+      {jobs.slice(0, limit).map((j) => {
         const d = new Date(j.fire),
           key = localDay(d);
         return (
@@ -1130,6 +1180,9 @@ export function Tile({
           </Pressable>
         );
       })}
+      {jobs.length > limit
+        ? empty("Show more reminders", () => setLimit((n) => n + 12))
+        : limit > 6 && empty("Show fewer reminders", () => setLimit(6))}
     </>
   );
 }
@@ -1155,7 +1208,7 @@ export function Dashboard({
     wide = width >= 330,
     gap = style.density === "Compact" ? 7 : wide ? 12 : 9;
   const groups: Widget[][] = [];
-  for (const w of visible(style, p.modules)) {
+  for (const w of homeWidgets(sql, style, p.modules)) {
     const group = groups.at(-1);
     if (["Notes", "Payments", "Review", "Deadlines", "Balances"].includes(w)) {
       groups.push([w], []);
@@ -1216,7 +1269,7 @@ export function Dashboard({
                   <View key={col[0]} style={{ flex: 1, gap }}>
                     {col.map((w) => (
                       <View key={w} style={tile}>
-                        <Tile name={w} day={day} />
+                        <Tile key={day} name={w} day={day} />
                       </View>
                     ))}
                   </View>
@@ -1224,6 +1277,13 @@ export function Dashboard({
               </View>
             );
           })}
+          {style.widgets && (
+            <Button
+              quiet
+              label="Customize Today"
+              onPress={() => useSheet.getState().show("Appearance")}
+            />
+          )}
           {backupDue(sql, date.getTime()) && (
             <Button
               quiet

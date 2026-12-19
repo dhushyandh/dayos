@@ -1,3 +1,4 @@
+import { WeeklyReview } from "../src/features/tasks/Planner";
 import { WritingPreferences } from "../src/shared/WriteAssist";
 import * as writing from "../src/core/writing";
 import { TaskForm } from "../src/features/tasks/Editor";
@@ -29,11 +30,15 @@ import { search, remember, recent, transaction } from "../src/core/search";
 import { lines, spans, toggleLine, exportText } from "../src/core/markdown";
 import { blank, saveTask, task, complete, tasks } from "../src/core/tasks";
 import { fresh, saveEvent } from "../src/core/calendar";
-import { Session, useSheet } from "../src/core/session";
+import { Session, useSheet, localDay } from "../src/core/session";
 import { render, fireEvent, screen } from "@testing-library/react-native";
 import { NoteEditor, JournalEditor } from "../src/features/notes/Editor";
 import { Notes, Search } from "../src/features/notes/Workspace";
 import { verify } from "../src/core/device";
+jest.mock(
+  "react-native-gesture-handler/ReanimatedSwipeable",
+  () => jest.requireActual("react-native").View,
+);
 jest.mock("../src/core/device", () => ({ verify: jest.fn() }));
 jest.mock("expo-notifications", () => ({}));
 jest.mock("expo-router", () => ({ useFocusEffect: jest.fn() }));
@@ -466,6 +471,19 @@ test.each([320, 360, 390, 430])(
         "Check schedule",
       );
       await fireEvent.press(screen.getByText("Add task"));
+      const current = localDay(new Date());
+      expect(tasks(sql, current, { view: "Today" })).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ title: "Check schedule", due: current }),
+        ]),
+      );
+      await view.rerender(wrap(<Capture key="inbox" />));
+      await fireEvent.press(screen.getByText("Inbox"));
+      await fireEvent.changeText(
+        screen.getByLabelText("Quick task"),
+        "Check schedule",
+      );
+      await fireEvent.press(screen.getByText("Add task"));
       expect(tasks(sql, day, { view: "Inbox" })).toMatchObject([
         { title: "Check schedule", due: "" },
       ]);
@@ -510,4 +528,23 @@ test("note autosave sees only accepted output, never the request or preview", as
   } finally {
     send.mockRestore();
   }
+});
+test("weekly review moves shown overdue tasks directly into Today", async () => {
+  const today = localDay(new Date());
+  const id = saveTask(
+    sql,
+    "p",
+    { ...blank("2001-01-01"), title: "Recover draft" },
+    today,
+  );
+  await render(
+    <Session.Provider value={session}>
+      <WeeklyReview />
+    </Session.Provider>,
+  );
+  await fireEvent.press(screen.getByText(/Select \d+ shown/));
+  await fireEvent.press(screen.getByText("Move to today"));
+  expect(task(sql, id).due).toBe(today);
+  await fireEvent.press(screen.getByText("Today"));
+  expect(screen.getByText("Recover draft")).toBeTruthy();
 });

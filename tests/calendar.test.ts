@@ -10,6 +10,9 @@ import type { SQLiteDatabase } from "expo-sqlite";
 import { migrations } from "../src/core/migrations";
 import {
   agenda,
+  suggestSlot,
+  checkEventReminders,
+  eventFire,
   conflicts,
   events,
   fresh,
@@ -350,4 +353,21 @@ test("private notification content and category choices persist", async () => {
   ).toBe("Open the app to review a reminder.");
   saveLocal(sql, { ...local(sql), alerts: false });
   expect(enabled(sql, "task")).toBe(false);
+});
+test("new event defaults respect lead times, midnight and past alert edits", () => {
+  const d = fresh("2026-12-19", "30 min");
+  const now = new Date(d.start + "T15:02").getTime();
+  expect(() => checkEventReminders(d, undefined, now)).toThrow(/passed/);
+  expect(() => checkEventReminders(d, d, now)).not.toThrow();
+  const next = suggestSlot(d, now);
+  expect(next).toMatchObject({ starts: "16:00", ends: "17:00" });
+  expect(eventFire(next.start, next.starts, "30 min")).toBeGreaterThan(now);
+  expect(suggestSlot(d, new Date(d.start + "T22:30").getTime())).toMatchObject({
+    start: d.start,
+    end: "2026-12-20",
+    ends: "00:15",
+  });
+  expect(() =>
+    checkEventReminders({ ...d, repeat: "Daily" }, undefined, now),
+  ).not.toThrow();
 });

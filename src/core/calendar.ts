@@ -1,3 +1,4 @@
+import { localDay } from "./session";
 import { scheduled } from "./habits";
 import type { SQLiteDatabase as DB } from "expo-sqlite";
 import { randomUUID } from "expo-crypto";
@@ -36,6 +37,34 @@ export type EventDraft = {
   repeat: (typeof rules)[number];
   offsets: Lead[];
 };
+export function eventFire(day: string, starts: string, offset: Lead) {
+  const at = new Date(day + "T" + (starts || "09:00"));
+  if (offset === "1 day") at.setDate(at.getDate() - 1);
+  else at.setMinutes(at.getMinutes() - leads[offset]);
+  return at.getTime();
+}
+export function checkEventReminders(
+  d: EventDraft,
+  prior?: EventDraft,
+  now = Date.now(),
+) {
+  if (d.repeat !== "Never") return;
+  for (const lead of d.offsets) {
+    if (
+      prior?.repeat === d.repeat &&
+      prior.start === d.start &&
+      prior.starts === d.starts &&
+      prior.offsets.includes(lead)
+    )
+      continue;
+    if (eventFire(d.start, d.starts, lead) <= now)
+      throw new InputError(
+        "The " +
+          lead +
+          " reminder has passed. Change the event time or remove that reminder.",
+      );
+  }
+}
 export type EventRow = EventDraft & { id: string; updated: number };
 export function fresh(day: string, lead = "Off"): EventDraft {
   return {
@@ -51,6 +80,24 @@ export function fresh(day: string, lead = "Off"): EventDraft {
     ends: "10:00",
     repeat: "Never",
     offsets: times.filter((x) => x === lead),
+  };
+}
+export function suggestSlot(d: EventDraft, now = Date.now()): EventDraft {
+  if (d.start !== localDay(new Date(now)) || !d.starts || d.start !== d.end)
+    return d;
+  const lead = Math.max(0, ...d.offsets.map((x) => leads[x]));
+  const at = new Date(Math.ceil((now + (lead + 15) * 60000) / 900000) * 900000);
+  if (
+    localDay(at) !== d.start ||
+    at.getTime() <= new Date(d.start + "T" + d.starts).getTime()
+  )
+    return d;
+  const end = new Date(at.getTime() + 3600000);
+  return {
+    ...d,
+    starts: at.toTimeString().slice(0, 5),
+    end: localDay(end),
+    ends: end.toTimeString().slice(0, 5),
   };
 }
 export function events(sql: DB, through: string) {

@@ -1,3 +1,4 @@
+import { homeWidgets } from "../core/dashboard";
 import { useClock } from "../shared/useClock";
 import { LogoPicker } from "../shared/Brand";
 import { local, saveLocal } from "../core/local";
@@ -6,7 +7,6 @@ import { Alert, View } from "react-native";
 import {
   appearance,
   customize,
-  visible,
   widgets,
   accents,
   Appearance,
@@ -37,7 +37,7 @@ export function Personalize() {
       edit,
     } = useSession(),
     d = appearance(sql),
-    order = visible(d, p.modules);
+    order = homeWidgets(sql, d, p.modules);
   function change(part: Partial<Appearance>) {
     try {
       customize(sql, { ...d, ...part });
@@ -134,8 +134,8 @@ export function Personalize() {
         </>
       )}
       <Type tone="sub">
-        Select widgets to show or hide. Move visible ones into your preferred
-        order.
+        By default, new records can add sections to Today. Select widgets to
+        customize your order.
       </Type>
       <Choices
         values={widgets}

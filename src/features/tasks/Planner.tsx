@@ -44,7 +44,8 @@ import {
   projectDraft,
   tasks,
   overdueCount,
-  reschedule,
+  movePlannedTasks,
+  reviewCounts,
   changeStatus,
   duplicate,
   complete,
@@ -362,11 +363,13 @@ function TaskList({
   day,
   manual = false,
   compact = false,
+  review = false,
 }: {
   rows: Task[];
   day: string;
   manual?: boolean;
   compact?: boolean;
+  review?: boolean;
 }) {
   const { sql, act, color } = useWork(),
     [selection, mark] = useState<string[]>([]),
@@ -398,7 +401,13 @@ function TaskList({
   }
   return (
     <View style={{ gap: 10 }}>
-      {eligible.length > 0 && (
+      {review && !selecting && !!visible.length && (
+        <Link
+          label={"Select " + visible.length + " shown"}
+          press={() => mark(visible.map((t) => t.id))}
+        />
+      )}
+      {!review && eligible.length > 0 && (
         <Progress
           total={eligible.length}
           finished={eligible.filter((t) => t.done).length}
@@ -530,24 +539,72 @@ function TaskList({
 }
 function MoveTasks({ ids, clear }: { ids: string[]; clear?: () => void }) {
   const { sql, act } = useWork();
-  function move(n: number) {
-    const due = plus(localDay(new Date()), n);
-    if (act(() => reschedule(sql, ids, due))) {
+  const [date, setDate] = useState<string | null>(null);
+  function move(due: string) {
+    let adjusted = "";
+    if (
+      act(() => {
+        adjusted = movePlannedTasks(sql, ids, due);
+      })
+    ) {
       clear?.();
-      saved("Moved to " + due);
+      setDate(null);
+      saved(
+        "Moved to " +
+          due +
+          (adjusted ? " · Past reminders moved to " + adjusted : ""),
+      );
     }
   }
   return (
-    <Row>
-      <Button quiet label="Move to today" onPress={() => move(0)} />
-      <Button quiet label="Tomorrow" onPress={() => move(1)} />
-    </Row>
+    <View style={{ gap: 6 }}>
+      <Row>
+        <Button
+          quiet
+          label="Move to today"
+          onPress={() => move(localDay(new Date()))}
+        />
+        <Button
+          quiet
+          label="Tomorrow"
+          onPress={() => move(plus(localDay(new Date()), 1))}
+        />
+      </Row>
+      {date === null ? (
+        <Link
+          label="Choose another date"
+          press={() => setDate(plus(localDay(new Date()), 7))}
+        />
+      ) : (
+        <>
+          <Field
+            label="Move to · DD-MM-YYYY"
+            value={date}
+            onChangeText={setDate}
+          />
+          <Row>
+            <Button label="Apply date" onPress={() => move(date)} />
+            <Button quiet label="Cancel" onPress={() => setDate(null)} />
+          </Row>
+        </>
+      )}
+    </View>
   );
 }
 export function WeeklyReview() {
   const { sql } = useWork(),
     day = localDay(new Date(useClock()));
-  const [view, set] = useState<"Overdue" | "Inbox" | "Upcoming">("Overdue");
+  const counts = reviewCounts(sql, day);
+  const [view, set] = useState<"Overdue" | "Inbox" | "Upcoming" | "Today">(
+    () =>
+      counts.late
+        ? "Overdue"
+        : counts.inbox
+          ? "Inbox"
+          : counts.today
+            ? "Today"
+            : "Upcoming",
+  );
   const rows = tasks(sql, day, {
     view,
     through: view === "Upcoming" ? plus(day, 7) : undefined,
@@ -555,17 +612,24 @@ export function WeeklyReview() {
   return (
     <>
       <Choices
-        values={["Overdue", "Inbox", "Upcoming"] as const}
+        values={["Overdue", "Inbox", "Today", "Upcoming"] as const}
         value={view}
         set={set}
       />
       <Type kind="small" tone="sub">
-        {rows.length}{" "}
-        {view === "Upcoming" ? "due in the next 7 days" : view.toLowerCase()} ·
-        Hold a task to move several. Moving a repeating task resets its
-        schedule.
+        {counts.late} overdue · {counts.inbox} unscheduled · {counts.today} left
+        today · {counts.next} next 7 days
       </Type>
-      <TaskList key={view} rows={rows} day={day} />
+      <Type kind="small" tone="sub">
+        Hold to select tasks. Moving a repeating task resets its schedule. Past
+        alerts move to the next available time.
+      </Type>
+      <TaskList
+        review
+        key={view + day}
+        rows={rows.filter((t) => !t.done)}
+        day={day}
+      />
     </>
   );
 }

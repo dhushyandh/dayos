@@ -11,7 +11,7 @@ export function Capture() {
   const { c, p, refresh } = useSession(),
     { back, editor } = useSheet();
   const [title, set] = useState(""),
-    [when, choose] = useState<"Inbox" | "Today" | "Tomorrow">("Inbox"),
+    [when, choose] = useState<"Inbox" | "Today" | "Tomorrow">("Today"),
     [error, warn] = useState("");
   const busy = useRef(false);
   function capture(details: boolean) {
@@ -58,10 +58,17 @@ export function Capture() {
         onSubmitEditing={() => capture(false)}
       />
       <Choices
-        values={["Inbox", "Today", "Tomorrow"] as const}
+        values={["Today", "Tomorrow", "Inbox"] as const}
         value={when}
         set={choose}
       />
+      <Type kind="small" tone="sub">
+        {when === "Today"
+          ? "Appears on Today under Tasks."
+          : when === "Inbox"
+            ? "Unscheduled · Find it in Weekly review."
+            : "Appears in tomorrow’s plan."}
+      </Type>
       {!!error && <Type tone="accent">{error}</Type>}
       <Row>
         <Button label="Add task" onPress={() => capture(false)} />

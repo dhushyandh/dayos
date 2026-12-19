@@ -8,7 +8,12 @@ import { SpendingCalendar } from "../src/features/finance/Activity";
 import { Theme } from "../src/shared/ui";
 import { monthlyActivity } from "../src/core/spending";
 import { TransactionForm } from "../src/features/finance/TransactionForm";
-import { reminders, checklist, schedule } from "../src/core/dashboard";
+import {
+  reminders,
+  checklist,
+  schedule,
+  homeWidgets,
+} from "../src/core/dashboard";
 import {
   local,
   saveLocal,
@@ -19,9 +24,9 @@ import {
 } from "../src/core/local";
 import { appointment, profit } from "../src/core/work";
 import { balances, saveTransaction } from "../src/core/ledger";
-import { saveEvent } from "../src/core/calendar";
+import { fresh, saveEvent } from "../src/core/calendar";
 import { calendarJobs } from "../src/core/notices";
-import { complete } from "../src/core/tasks";
+import { complete, blank, saveTask } from "../src/core/tasks";
 import type { SQLiteDatabase as DB } from "expo-sqlite";
 import sodium from "react-native-libsodium";
 import { migrations } from "../src/core/migrations";
@@ -757,4 +762,61 @@ test("event reminders with app permission have no additional enable step", async
   await fireEvent.press(screen.getByText("Repeat, reminders & details"));
   expect(screen.getByText("At start")).toBeTruthy();
   expect(screen.queryByText("Allow notifications")).toBeNull();
+});
+test("manual records surface even without Planner onboarding, custom layouts remain intentional", async () => {
+  const day = "2026-12-15";
+  for (let i = 1; i <= 8; i++) {
+    saveEvent(sql, {
+      ...fresh(day),
+      title: "Meeting " + i,
+      starts: "",
+      ends: "",
+    });
+    saveTask(sql, "p", { ...blank(day), title: "Item " + i }, day);
+  }
+  saveHabit(sql, { ...blankHabit(day), name: "Read today" }, day);
+  const style = appearance(sql);
+  expect(homeWidgets(sql, { ...style, widgets: null }, [])).toEqual(
+    expect.arrayContaining(["Agenda", "Tasks", "Habits", "Savings", "Notes"]),
+  );
+  expect(homeWidgets(sql, { ...style, widgets: ["Focus"] }, [])).toEqual([
+    "Focus",
+  ]);
+  await render(
+    <Session.Provider value={value()}>
+      <Tile name="Agenda" day={day} />
+      <Tile name="Tasks" day={day} />
+      <Tile name="Habits" day={day} />
+    </Session.Provider>,
+  );
+  expect(screen.getByText("Read today")).toBeTruthy();
+  await fireEvent.press(screen.getByText(/Show more events/));
+  await fireEvent.press(screen.getByText(/Show more tasks/));
+  expect(screen.getByText("Meeting 8")).toBeTruthy();
+  expect(screen.getByText("Item 8")).toBeTruthy();
+  await fireEvent.press(screen.getByText("Meeting 8"));
+  expect(useSheet.getState().mode).toBe("Event");
+});
+test("Today identifies manual calendar and savings reminders by name", () => {
+  const event = saveEvent(sql, {
+    ...fresh("2026-12-15"),
+    title: "Studio review",
+  });
+  for (const [kind, record, fire] of [
+    ["Event", event, 4],
+    ["Goal", "g", 5],
+  ] as const) {
+    sql.runSync(
+      "INSERT INTO notification_jobs(id,scope,kind,record,day,fire,state,revision) VALUES(?,?,?,?,'2026-12-15',?,'Scheduled','')",
+      kind,
+      kind === "Event" ? "calendar" : "finance",
+      kind,
+      record,
+      fire,
+    );
+  }
+  expect(reminders(sql, 2, 7).map((r) => r.title)).toEqual([
+    "Studio review",
+    "Laptop",
+  ]);
 });

@@ -9,6 +9,10 @@ import {
   following,
   nextOccurrence,
   reschedule,
+  movePlannedTasks,
+  savePlannedTask,
+  suggestedReminder,
+  reviewCounts,
   overdueCount,
   projectDraft,
   projects,
@@ -406,4 +410,62 @@ test("only 40 future reminders cross the local midnight boundary in chronologica
   expect(jobs).toHaveLength(40);
   expect(jobs[0]?.remind).toBe("23:59");
   expect(jobs[39]?.remind).toBe("10:38");
+});
+test("a saved reminder is future-facing, while old alerts don't block editing", () => {
+  const now = new Date(day + "T15:02").getTime();
+  expect(suggestedReminder(day, now)).toBe("15:20");
+  expect(suggestedReminder("2026-12-19", now)).toBe("09:00");
+  expect(suggestedReminder(day, new Date(day + "T23:58").getTime())).toBe("");
+  const d = { ...draft, due: day, remind: "09:00" };
+  expect(() => savePlannedTask(sql, "p", d, undefined, now)).toThrow(/future/);
+  const id = savePlannedTask(
+    sql,
+    "p",
+    { ...d, remind: "15:20" },
+    undefined,
+    now,
+  );
+  expect(reminderJobs(sql, now)).toMatchObject([{ id, remind: "15:20" }]);
+  const later = now + 3600000;
+  savePlannedTask(
+    sql,
+    "p",
+    { ...d, remind: "15:20", title: "Revised" },
+    id,
+    later,
+  );
+  expect(() => savePlannedTask(sql, "p", d, id, later)).toThrow(/future/);
+  expect(task(sql, id).title).toBe("Revised");
+});
+test("overdue recovery is atomic across midnight and review counts reflect the move", () => {
+  const now = new Date(day + "T15:02").getTime();
+  const id = add({ due: "2026-12-14", remind: "09:00", repeat: "Weekly" });
+  const other = add({ due: "", status: "In progress" });
+  add({ due: "2026-12-25" });
+  add({ due: "2026-12-26" });
+  add({ due: day, status: "Cancelled" });
+  expect(reviewCounts(sql, day)).toEqual({
+    late: 1,
+    inbox: 1,
+    today: 0,
+    next: 1,
+  });
+  expect(tasks(sql, day, { view: "Inbox" }).map((x) => x.id)).toEqual([other]);
+  expect(() =>
+    movePlannedTasks(sql, [other, id], day, new Date(day + "T23:59").getTime()),
+  ).toThrow();
+  expect(task(sql, other).due).toBe("");
+  expect(() => movePlannedTasks(sql, [other], "2026-12-17", now)).toThrow();
+  expect(movePlannedTasks(sql, [other, id], day, now)).toBe("15:20");
+  expect(task(sql, id)).toMatchObject({
+    due: day,
+    remind: "15:20",
+    repeat: "Weekly",
+  });
+  expect(reviewCounts(sql, day)).toEqual({
+    late: 0,
+    inbox: 0,
+    today: 2,
+    next: 1,
+  });
 });

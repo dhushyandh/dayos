@@ -250,7 +250,53 @@ export function nextOccurrence(
   return next;
 }
 
-export function reschedule(sql: DB, ids: string[], due: string) {
+// UI scheduling uses local wall time. Reject DST gaps instead of silently
+// delivering an hour later. Old records remain editable after an alert fires.
+function futureTime(day: string, time: string, now: number) {
+  const at = new Date(day + "T" + time + ":00");
+  return (
+    at.getTime() > now &&
+    localDay(at) === day &&
+    at.toTimeString().slice(0, 5) === time
+  );
+}
+export function suggestedReminder(day: string, now = Date.now()) {
+  if (!day || !valid(day)) return "";
+  if (futureTime(day, "09:00", now)) return "09:00";
+  const next = new Date(Math.ceil((now + 15 * 60000) / 300000) * 300000);
+  const time = next.toTimeString().slice(0, 5);
+  return localDay(next) === day && futureTime(day, time, now) ? time : "";
+}
+export function savePlannedTask(
+  sql: DB,
+  profile: string,
+  d: Draft,
+  id?: string,
+  now = Date.now(),
+) {
+  const old = id ? task(sql, id) : undefined;
+  if (
+    d.remind &&
+    (old?.due !== d.due || old.remind !== d.remind) &&
+    !futureTime(d.due, d.remind, now)
+  )
+    throw new InputError(
+      "Choose a future reminder time, change the date or remove the reminder.",
+    );
+  return saveTask(sql, profile, d, localDay(new Date(now)), id);
+}
+export function movePlannedTasks(
+  sql: DB,
+  ids: string[],
+  due: string,
+  now = Date.now(),
+) {
+  if (due < localDay(new Date(now)))
+    throw new InputError("Choose today or a later date.");
+  return reschedule(sql, ids, due, now);
+}
+export function reschedule(sql: DB, ids: string[], due: string, now?: number) {
+  let adjusted = "";
   if (!due || !valid(due)) throw new InputError("Choose a valid due date.");
   sql.withTransactionSync(() => {
     for (const id of new Set(ids)) {
@@ -258,11 +304,20 @@ export function reschedule(sql: DB, ids: string[], due: string) {
       if (t.done || t.status === "Cancelled")
         throw new InputError("Only open tasks can move.");
       const start = t.start > due ? due : t.start;
+      let remind = t.remind;
+      if (now !== undefined && remind && !futureTime(due, remind, now)) {
+        adjusted = remind = suggestedReminder(due, now);
+        if (!remind)
+          throw new InputError(
+            "Choose tomorrow or edit the reminder before moving this task.",
+          );
+      }
       sql.runSync(
-        "UPDATE task_details SET due=?,anchor=?,start=?,status=CASE WHEN status='Inbox' THEN 'To do' ELSE status END, pristine=0 WHERE id=?",
+        "UPDATE task_details SET due=?,anchor=?,start=?,remind=?,status=CASE WHEN status='Inbox' THEN 'To do' ELSE status END, pristine=0 WHERE id=?",
         due,
         t.due === due ? t.anchor : due,
         start,
+        remind,
         id,
       );
       sql.runSync(
@@ -273,6 +328,7 @@ export function reschedule(sql: DB, ids: string[], due: string) {
       );
     }
   });
+  return adjusted;
 }
 
 function write(
@@ -489,6 +545,26 @@ export type Filter = {
   manual?: boolean;
   through?: string;
 };
+export function reviewCounts(sql: DB, day: string) {
+  return sql.getFirstSync<{
+    late: number;
+    today: number;
+    inbox: number;
+    next: number;
+  }>(
+    `
+ SELECT count(CASE WHEN d.due<>'' AND d.due<? THEN 1 END) late,
+ count(CASE WHEN d.due=? THEN 1 END) today,
+ count(CASE WHEN d.due='' THEN 1 END) inbox,
+ count(CASE WHEN d.due>? AND d.due<=? THEN 1 END) next
+ FROM task_details d JOIN entries e ON e.id=d.id
+ WHERE e.done=0 AND d.status<>'Cancelled'`,
+    day,
+    day,
+    day,
+    plus(day, 7),
+  )!;
+}
 export function overdueCount(sql: DB, today: string) {
   return sql.getFirstSync<{ n: number }>(
     "SELECT count(*) n FROM task_details d JOIN entries e ON e.id=d.id WHERE e.done=0 AND d.status<>'Cancelled' AND d.due<>'' AND d.due<?",
@@ -501,7 +577,7 @@ export function tasks(sql: DB, today: string, f: Filter) {
     Today: "d.status<>'Cancelled' AND d.due=?",
     Upcoming: open + " AND d.due>?",
     Overdue: open + " AND d.due<>'' AND d.due<?",
-    Inbox: "d.status='Inbox' AND e.done=0",
+    Inbox: open + " AND d.due=''",
     Completed: "e.done=1",
     Cancelled: "d.status='Cancelled'",
     All: "1",

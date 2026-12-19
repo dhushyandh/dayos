@@ -18,7 +18,7 @@ import { appearance, customize } from "../core/appearance";
 import { verify } from "../core/device";
 import { protectedJournal } from "../core/notes";
 import { useStyle, Button, Field, Type, Choices, Row } from "../shared/ui";
-import { changePin, policy, setTimeoutMinutes } from "../core/access";
+import { changePin, policy } from "../core/access";
 import { useSession } from "../core/session";
 export function PinSettings() {
   const {
@@ -30,6 +30,17 @@ export function PinSettings() {
   const [old, prior] = useState(""),
     [pin, set] = useState(""),
     [repeat, confirm] = useState("");
+  const [removing, removePin] = useState(false);
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "background") {
+        prior("");
+        set("");
+        confirm("");
+      }
+    });
+    return () => sub.remove();
+  }, []);
   async function save(remove = false) {
     if (!remove && (!/^\d{6,12}$/.test(pin) || pin !== repeat))
       return Alert.alert("Enter the same 6–12 digits twice.");
@@ -40,6 +51,7 @@ export function PinSettings() {
       prior("");
       set("");
       confirm("");
+      removePin(false);
       refresh();
       saved(remove ? "PIN removed" : "PIN saved");
     } catch {
@@ -51,7 +63,19 @@ export function PinSettings() {
   }
   return (
     <>
-      <Type kind="section">App PIN</Type>
+      <Type kind="section">{p.pin_id ? "Manage PIN" : "Enable PIN lock"}</Type>
+      {!!p.pin_id && (
+        <Choices
+          values={["Change PIN", "Turn off PIN"] as const}
+          value={removing ? "Turn off PIN" : "Change PIN"}
+          set={(v) => {
+            removePin(v === "Turn off PIN");
+            prior("");
+            set("");
+            confirm("");
+          }}
+        />
+      )}
       <Type tone="sub">
         Use a unique PIN. Losing it and biometric access may lock you out. Keep
         an encrypted backup separately.
@@ -66,39 +90,44 @@ export function PinSettings() {
           maxLength={12}
         />
       )}
-      <Field
-        label="New PIN · 6–12 digits"
-        value={pin}
-        onChangeText={set}
-        keyboardType="number-pad"
-        secureTextEntry
-        maxLength={12}
-      />
-      <Field
-        label="Repeat PIN"
-        value={repeat}
-        onChangeText={confirm}
-        keyboardType="number-pad"
-        secureTextEntry
-        maxLength={12}
-      />
-      <Button label="Save PIN" onPress={() => save()} />
-      {!!p.pin_id && (
-        <Button
-          quiet
-          label="Remove PIN with current PIN"
-          onPress={() => save(true)}
-        />
+      {removing && p.pin_id ? (
+        <>
+          <Type tone="sub">
+            {owner.lock
+              ? "Biometric lock will stay on."
+              : "Turning off your PIN will leave DayOS without an app lock."}
+          </Type>
+          <Button
+            destructive
+            disabled={old.length < 6}
+            label="Disable PIN lock"
+            onPress={() => save(true)}
+          />
+        </>
+      ) : (
+        <>
+          <Field
+            label="New PIN · 6–12 digits"
+            value={pin}
+            onChangeText={set}
+            keyboardType="number-pad"
+            secureTextEntry
+            maxLength={12}
+          />
+          <Field
+            label="Repeat PIN"
+            value={repeat}
+            onChangeText={confirm}
+            keyboardType="number-pad"
+            secureTextEntry
+            maxLength={12}
+          />
+          <Button
+            label={p.pin_id ? "Save PIN" : "Enable PIN lock"}
+            onPress={() => save()}
+          />
+        </>
       )}
-      <Type kind="section">Lock after leaving</Type>
-      <Choices
-        values={["Immediately", "1 min", "5 min", "15 min"]}
-        value={p.timeout ? p.timeout + " min" : "Immediately"}
-        set={(n) => {
-          setTimeoutMinutes(sql, parseInt(n) || 0);
-          refresh();
-        }}
-      />
     </>
   );
 }

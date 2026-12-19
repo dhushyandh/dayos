@@ -20,6 +20,7 @@ export const logos = [
 ] as const;
 export type Logo = (typeof logos)[number];
 const format = z.object({
+  launchOnly: z.boolean().optional(),
   writeEnabled: z.boolean().default(false),
   writeLanguage: z.enum(languages).default("English"),
   writeTone: z.enum(tones).default("Natural"),

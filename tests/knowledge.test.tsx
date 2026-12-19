@@ -548,3 +548,24 @@ test("weekly review moves shown overdue tasks directly into Today", async () => 
   await fireEvent.press(screen.getByText("Today"));
   expect(screen.getByText("Recover draft")).toBeTruthy();
 });
+test("Wrap up opens directly and only moves work on request", async () => {
+  const today = localDay(new Date());
+  const id = saveTask(
+    sql,
+    "p",
+    { ...blank(today), title: "Finish the proposal" },
+    today,
+  );
+  useSheet.getState().editor("Weekly review", "wrap");
+  await render(
+    <Session.Provider value={session}>
+      <WeeklyReview />
+    </Session.Provider>,
+  );
+  expect(screen.getByText(/Finish today’s work/)).toBeTruthy();
+  expect(screen.getByText("Finish the proposal")).toBeTruthy();
+  await fireEvent.press(screen.getByText(/Select \d+ shown/));
+  expect(task(sql, id).due).toBe(today);
+  await fireEvent.press(screen.getByText("Tomorrow"));
+  expect(task(sql, id).due > today).toBe(true);
+});

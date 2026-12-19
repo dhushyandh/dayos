@@ -1,3 +1,10 @@
+# DayOS · Productivity upgrade · December 19, 2026
+
+- Moving a late repeating task now queues a local one-time catch-up while preserving the usual reminder for the next occurrence. Previously overwritten times cannot be inferred. Event offsets landing at the same quiet-hours boundary share one alert per occurrence.
+- Planner → Agenda offers one priority-ranked estimated task due through today that fits before the next timed event, local midnight or one hour, whichever comes first. All-day entries are treated as untimed. Suggestions never alter the plan.
+- Today → Tasks → Wrap up today collects unfinished tasks due now or earlier for manual completion or rescheduling. Task detail compares estimates with linked focus time. Insights compares week-to-date focus, tasks and habit completion rates with the corresponding full weekdays last week.
+- 252 tests passed across 20 suites in Asia/Kolkata after a calendar test timed out under concurrent load. TypeScript, ESLint, storage, SQLCipher, release configuration, alignment fixtures and Android Hermes export passed. No database schema, backup format or OTA configuration changes. Physical Android acceptance remains pending in TESTING.md.
+
 # DayOS · Daily planning and shared notification permission · December 18, 2026
 
 Agenda retains calendar selections and creates events, tasks and habits for that date. Task titles open details, checkboxes change completion, and due-day reminders are on the main editor. Habit names open history separately from logging. The day view reads the relevant habit rules and logs in one query. Goal cards open the exact goal, with allocation presets that require confirmation.

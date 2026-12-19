@@ -386,6 +386,7 @@ export function Insights() {
     compact = width / fontScale < 345;
   const data = insights(sql, localDay(new Date(now)), now, first),
     tasks = data.tasks;
+  const signed = (n: number) => (n > 0 ? "+" + n : String(n));
   return (
     <>
       <Deck
@@ -449,6 +450,16 @@ export function Insights() {
       </Type>
       <Type tone="sub">
         Study {display(data.study)} · Work {display(data.work)}
+      </Type>
+      <Type kind="small" tone="sub">
+        Compared with the same weekdays last week, including the full last day
+      </Type>
+      <Type>
+        Focus {signed(data.change.minutes)} min · Tasks{" "}
+        {signed(data.change.tasks)}
+        {data.change.habitPoints === null
+          ? ""
+          : " · Habits " + signed(data.change.habitPoints) + " pp"}
       </Type>
       {compact ? (
         <View style={{ gap: 8 }}>

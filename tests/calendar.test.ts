@@ -1,3 +1,4 @@
+import { nextAction, schedule } from "../src/core/dashboard";
 import {
   local,
   saveLocal,
@@ -370,4 +371,75 @@ test("new event defaults respect lead times, midnight and past alert edits", () 
   expect(() =>
     checkEventReminders({ ...d, repeat: "Daily" }, undefined, now),
   ).not.toThrow();
+});
+test("quiet hours merge offsets per occurrence, preserve separate events and survive reconciliation", async () => {
+  configure(sql, { ...prefs(sql), quiet_start: "22:00", quiet_end: "07:00" });
+  for (const title of ["One", "Two"])
+    saveEvent(sql, draft({ title, starts: "22:30", ends: "23:00" }));
+  const jobs = calendarJobs(sql, now);
+  expect(jobs.filter((j) => j.kind === "Event")).toHaveLength(4);
+  await reconcile(sql, "calendar", jobs, true, now);
+  expect(N.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
+  scheduled();
+  const later = new Date(day + "T22:25").getTime();
+  await reconcile(sql, "calendar", calendarJobs(sql, later), true, later);
+  expect(N.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
+  expect(N.cancelScheduledNotificationAsync).not.toHaveBeenCalled();
+});
+test("Agenda suggests one fitting open task by priority and respects overlapping events and midnight", () => {
+  const pick = (time = now) => nextAction(sql, schedule(sql, day), time);
+  saveTask(
+    sql,
+    "p",
+    { ...blank(day), title: "No estimate", priority: "Urgent" },
+    day,
+  );
+  expect(pick()).toBeNull();
+  saveTask(sql, "p", { ...blank(day), title: "Short", minutes: "10" }, day);
+  saveTask(
+    sql,
+    "p",
+    { ...blank(day), title: "Priority", minutes: "20", priority: "High" },
+    day,
+  );
+  saveTask(
+    sql,
+    "p",
+    { ...blank(day), title: "Long", minutes: "21", priority: "Urgent" },
+    day,
+  );
+  saveTask(
+    sql,
+    "p",
+    {
+      ...blank(day),
+      title: "Cancelled",
+      status: "Cancelled",
+      minutes: "5",
+      priority: "Urgent",
+    },
+    day,
+  );
+  saveEvent(sql, draft({ starts: "08:20", ends: "09:00", offsets: [] }));
+  saveEvent(sql, draft({ starts: "08:45", ends: "09:30", offsets: [] }));
+  expect(pick()).toMatchObject({ title: "Priority", available: 20 });
+  expect(pick(now + 60000)?.title).toBe("Short");
+  expect(pick(now + 20 * 60000)).toBeNull();
+  expect(pick(now + 60 * 60000)).toBeNull();
+  expect(pick(now + 90 * 60000)).toMatchObject({
+    title: "Long",
+    available: 60,
+  });
+  expect(pick(new Date(day + "T23:56").getTime())).toBeNull();
+});
+test("dismissing a merged quiet-hours alert suppresses its duplicate on refresh", async () => {
+  configure(sql, { ...prefs(sql), quiet_start: "22:00", quiet_end: "07:00" });
+  saveEvent(sql, draft({ starts: "22:30", ends: "23:00" }));
+  const jobs = calendarJobs(sql, now);
+  await reconcile(sql, "calendar", jobs, true, now);
+  respond(sql, jobs[0]!.id, "dismiss");
+  scheduled();
+  await reconcile(sql, "calendar", jobs, true, now);
+  expect(N.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+  expect(N.cancelScheduledNotificationAsync).toHaveBeenCalledWith(jobs[0]!.id);
 });

@@ -459,7 +459,7 @@ test("overdue recovery is atomic across midnight and review counts reflect the m
   expect(movePlannedTasks(sql, [other, id], day, now)).toBe("15:20");
   expect(task(sql, id)).toMatchObject({
     due: day,
-    remind: "15:20",
+    remind: "09:00",
     repeat: "Weekly",
   });
   expect(reviewCounts(sql, day)).toEqual({
@@ -468,4 +468,45 @@ test("overdue recovery is atomic across midnight and review counts reflect the m
     today: 2,
     next: 1,
   });
+});
+test("catch-up rings once and leaves the next weekly reminder at its normal time", async () => {
+  const now = new Date(day + "T15:02").getTime();
+  const clock = jest.spyOn(Date, "now").mockReturnValue(now);
+  try {
+    const id = add({ due: "2026-12-14", remind: "09:00", repeat: "Weekly" });
+    movePlannedTasks(sql, [id], day, now);
+    await syncTaskReminders(sql);
+    expect(
+      sql.getFirstSync(
+        "SELECT fire,state FROM notification_jobs WHERE record=?",
+        id,
+      ),
+    ).toMatchObject({
+      fire: new Date(day + "T15:20").getTime(),
+      state: "Scheduled",
+    });
+    complete(sql, [id], true, day);
+    await syncTaskReminders(sql);
+    expect(
+      sql.getFirstSync(
+        "SELECT state FROM notification_jobs WHERE record=?",
+        id,
+      ),
+    ).toMatchObject({ state: "Cancelled" });
+    expect(reminderJobs(sql, now)).toMatchObject([
+      { due: "2026-12-25", remind: "09:00" },
+    ]);
+  } finally {
+    clock.mockRestore();
+  }
+});
+test("wrap up includes only open work due through today", () => {
+  const ids = [add({ due: "2026-12-14" }), add({ due: day })];
+  add({ due: "" });
+  add({ due: "2026-12-20" });
+  add({ due: day, status: "Cancelled" });
+  complete(sql, [add({ due: day })], true, day);
+  expect(tasks(sql, day, { view: "Wrap up" }).map((t) => t.id)).toEqual(ids);
+  movePlannedTasks(sql, ids, "2026-12-19", new Date(day + "T20:00").getTime());
+  expect(tasks(sql, day, { view: "Wrap up" })).toEqual([]);
 });

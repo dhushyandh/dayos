@@ -9,7 +9,13 @@ import {
   Layers,
 } from "lucide-react-native";
 import { clockText, weekStart } from "../../core/appearance";
-import { schedule, checklist, eventLength } from "../../core/dashboard";
+import { useClock } from "../../shared/useClock";
+import {
+  nextAction,
+  schedule,
+  checklist,
+  eventLength,
+} from "../../core/dashboard";
 import { useSession, useSheet } from "../../core/session";
 import { plus } from "../../core/planning";
 import { useColors, useStyle } from "../../shared/ui";
@@ -276,6 +282,7 @@ export function Agenda({
           viewAll={() => editor("Today’s tasks", undefined, undefined, day)}
         />
       </Card>
+      {day === today && <Suggestion items={events} />}
       <TodayHabits day={day} />
       {day === today && (
         <Card>
@@ -283,5 +290,35 @@ export function Agenda({
         </Card>
       )}
     </>
+  );
+}
+
+function Suggestion({ items }: { items: ReturnType<typeof schedule> }) {
+  const {
+      c: { sql },
+    } = useSession(),
+    editor = useSheet((s) => s.editor),
+    c = useColors();
+  const choice = nextAction(sql, items, useClock());
+  if (!choice) return null;
+  return (
+    <Card>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => editor("Task details", choice.id)}
+        style={{ gap: 6, minHeight: 44 }}
+      >
+        <Label color={c.accent} font="Bold">
+          Fits the next {choice.available} min
+        </Label>
+        <Label font="Serif" size={19}>
+          {choice.title}
+        </Label>
+        <Label color={c.sub}>
+          {choice.minutes} min estimate · {choice.priority} priority · View task
+          ›
+        </Label>
+      </Pressable>
+    </Card>
   );
 }

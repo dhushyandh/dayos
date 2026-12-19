@@ -1,5 +1,5 @@
 import { useClock } from "../../shared/useClock";
-import { focusedTime, display } from "../../core/focus";
+import { estimateBalance, focusedTime, display } from "../../core/focus";
 import { Header, TabsRow } from "../Dashboard";
 import { Agenda } from "./Agenda";
 import { saved } from "../../shared/feedback";
@@ -250,6 +250,7 @@ export function TaskDetails() {
   )
     return <Type>Task unavailable.</Type>;
   const t = task(sql, target),
+    tracked = focusedTime(sql, "task", t.id, now),
     detail = readDraft(sql, t),
     eventId = /\ndayos-event:([^\n]+)$/.exec(detail.description)?.[1],
     cancelled = t.status === "Cancelled";
@@ -261,9 +262,14 @@ export function TaskDetails() {
         {t.due ? " · " + t.due : ""}
       </Type>
       <Type kind="small">
-        Focus · {display(focusedTime(sql, "task", t.id, now))}
+        Tracked focus · {display(tracked)}
         {t.minutes ? " of " + t.minutes + " min" : ""}
       </Type>
+      {!!t.minutes && (
+        <Type kind="small" tone="sub">
+          {estimateBalance(t.minutes, tracked, !!t.done)}
+        </Type>
+      )}
       {!t.done && !cancelled && <MoveTasks ids={[t.id]} />}
       {!!t.checks && <Progress total={t.checks} finished={t.checked} />}
       {!cancelled && (
@@ -595,9 +601,13 @@ export function WeeklyReview() {
   const { sql } = useWork(),
     day = localDay(new Date(useClock()));
   const counts = reviewCounts(sql, day);
-  const [view, set] = useState<"Overdue" | "Inbox" | "Upcoming" | "Today">(
-    () =>
-      counts.late
+  const wrap = useSheet((s) => s.target === "wrap");
+  const [view, set] = useState<
+    "Wrap up" | "Overdue" | "Inbox" | "Upcoming" | "Today"
+  >(() =>
+    wrap
+      ? "Wrap up"
+      : counts.late
         ? "Overdue"
         : counts.inbox
           ? "Inbox"
@@ -612,7 +622,7 @@ export function WeeklyReview() {
   return (
     <>
       <Choices
-        values={["Overdue", "Inbox", "Today", "Upcoming"] as const}
+        values={["Wrap up", "Overdue", "Inbox", "Today", "Upcoming"] as const}
         value={view}
         set={set}
       />
@@ -621,8 +631,13 @@ export function WeeklyReview() {
         today · {counts.next} next 7 days
       </Type>
       <Type kind="small" tone="sub">
-        Hold to select tasks. Moving a repeating task resets its schedule. Past
-        alerts move to the next available time.
+        {view === "Wrap up"
+          ? rows.length
+            ? "Finish today’s work or select tasks to move to another day."
+            : "All caught up through today."
+          : "Hold to select tasks."}{" "}
+        Moving a repeating task shifts its schedule. Late alerts move once and
+        keep the usual time for future repeats.
       </Type>
       <TaskList
         review

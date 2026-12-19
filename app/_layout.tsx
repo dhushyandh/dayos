@@ -1,15 +1,15 @@
 import { recordLaunch } from "../src/core/updateHistory";
 import { WritingPreferences } from "../src/shared/WriteAssist";
-import { Brand, Mark } from "../src/shared/Brand";
+import { Mark } from "../src/shared/Brand";
 import {
   policy,
-  verifyPin,
+  backgroundPolicy,
   shouldLock,
   requiresUnlock,
 } from "../src/core/access";
 import { appearance } from "../src/core/appearance";
 import { DataTools } from "../src/features/DataTools";
-import { Field, useStyle, Button, Page, Type, Theme } from "../src/shared/ui";
+import { useStyle, Button, Page, Type, Theme } from "../src/shared/ui";
 import { recover, active, deadline } from "../src/core/focus";
 import * as N from "expo-notifications";
 import { respond } from "../src/core/responses";
@@ -43,7 +43,7 @@ import {
   update,
 } from "../src/core/database";
 import { profiles } from "../src/core/schema";
-import { BiometricButton } from "../src/shared/BiometricButton";
+import { UnlockScreen } from "../src/features/UnlockScreen";
 import { Session, useSheet, localDay } from "../src/core/session";
 import { Setup } from "../src/features/Setup";
 import { PageStack } from "../src/features/PageStack";
@@ -264,8 +264,7 @@ export default function Root() {
     Sans: require("@expo-google-fonts/dm-sans/400Regular/DMSans_400Regular.ttf"),
     Bold: require("@expo-google-fonts/dm-sans/600SemiBold/DMSans_600SemiBold.ttf"),
   });
-  const [pin, type] = useState(""),
-    [generation, bump] = useState(0),
+  const [generation, bump] = useState(0),
     away = useRef<number | null>(null);
   const [c, connect] = useState<Connection>(),
     [p, set] = useState<Owner>(),
@@ -293,21 +292,25 @@ export default function Root() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     function secure() {
       useSheet.getState().show(null);
-      type("");
       lock(true);
     }
     const sub = AppState.addEventListener("change", (state) => {
       if (!c || !p) return;
       if (state === "background") {
         away.current ??= Date.now();
-        const settings = policy(c.sql);
-        if (settings.timeout && (p.lock || settings.pin_id) && !timer)
+        const settings = backgroundPolicy(c.sql);
+        if (
+          !settings.launchOnly &&
+          settings.timeout &&
+          requiresUnlock(settings, p.lock) &&
+          !timer
+        )
           timer = setTimeout(secure, settings.timeout * 60000);
-
-        type("");
       }
       if (away.current !== null) {
-        if (shouldLock(policy(c.sql), p.lock, Date.now() - away.current)) {
+        if (
+          shouldLock(backgroundPolicy(c.sql), p.lock, Date.now() - away.current)
+        ) {
           secure();
         }
         if (state === "active") {
@@ -365,46 +368,11 @@ export default function Root() {
             }}
           />
         ) : locked ? (
-          <Page>
-            <Brand />
-            <Type kind="title">Unlock your day</Type>
-            {!!policy(c.sql).pin_id && (
-              <>
-                <Field
-                  label="PIN"
-                  secureTextEntry
-                  keyboardType="number-pad"
-                  maxLength={12}
-                  value={pin}
-                  onChangeText={type}
-                />
-                <Button
-                  label="Unlock with PIN"
-                  onPress={() => {
-                    type("");
-                    try {
-                      if (verifyPin(c.sql, pin)) lock(false);
-                      else
-                        Alert.alert(
-                          "Unable to unlock",
-                          policy(c.sql).retry > Date.now()
-                            ? "Too many attempts. Try again later."
-                            : "Check your PIN.",
-                        );
-                    } catch {
-                      Alert.alert("Secure storage unavailable");
-                    }
-                  }}
-                />
-              </>
-            )}
-            {p.lock && (
-              <BiometricButton
-                purpose="Unlock DayOS"
-                onVerified={() => lock(false)}
-              />
-            )}
-          </Page>
+          <UnlockScreen
+            sql={c.sql}
+            biometric={p.lock}
+            unlock={() => lock(false)}
+          />
         ) : (
           <Home
             key={generation}

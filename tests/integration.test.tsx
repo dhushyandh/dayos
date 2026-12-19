@@ -1,3 +1,7 @@
+import { AppState } from "react-native";
+import { UnlockScreen } from "../src/features/UnlockScreen";
+import { AppLockSettings } from "../src/features/AppLockSettings";
+import { authenticate } from "../src/core/device";
 import { EventForm } from "../src/features/calendar/Calendar";
 import { Tile } from "../src/features/Dashboard";
 import { Agenda } from "../src/features/tasks/Agenda";
@@ -42,6 +46,9 @@ import {
   policy,
   changePin,
   verifyPin,
+  setLockDelay,
+  backgroundPolicy,
+  lockDelay,
   shouldLock,
   requiresUnlock,
 } from "../src/core/access";
@@ -58,10 +65,14 @@ import { Personalize, Savings } from "../src/features/Personalize";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { search } from "../src/core/search";
 import { goals } from "../src/core/planning";
+jest.mock("react-native-safe-area-context", () => ({
+  SafeAreaView: jest.requireActual("react-native").View,
+}));
 jest.mock("expo-document-picker", () => ({}));
 jest.mock("expo-notifications", () => ({}));
 jest.mock("../src/core/device", () => ({
   verify: jest.fn(),
+  authenticate: jest.fn(),
   reminders: jest.fn(),
   notificationAccess: async () => "granted",
   subscribeAccess: () => () => {},
@@ -819,4 +830,95 @@ test("Today identifies manual calendar and savings reminders by name", () => {
     "Studio review",
     "Laptop",
   ]);
+});
+
+test("background choices are local, keep cold start protection and respect both lock methods", () => {
+  const backup = snapshotText(sql);
+  expect(lockDelay(backgroundPolicy(sql))).toBe("Immediately");
+  setLockDelay(sql, "Only on launch");
+  expect(shouldLock(backgroundPolicy(sql), true, 3600000)).toBe(false);
+  expect(requiresUnlock(policy(sql), true)).toBe(true);
+  changePin(sql, "", "987543");
+  expect(shouldLock(backgroundPolicy(sql), false, 3600000)).toBe(false);
+  expect(requiresUnlock(policy(sql), false)).toBe(true);
+  expect(snapshotText(sql)).toBe(backup);
+  for (const minutes of [1, 5, 15] as const) {
+    setLockDelay(sql, `${minutes} min`);
+    expect(shouldLock(backgroundPolicy(sql), false, minutes * 60000 - 1)).toBe(
+      false,
+    );
+    expect(shouldLock(backgroundPolicy(sql), false, minutes * 60000)).toBe(
+      true,
+    );
+  }
+  setLockDelay(sql, "Immediately");
+  expect(shouldLock(backgroundPolicy(sql), false, 0)).toBe(true);
+  expect(() => changePin(sql, "111111", "")).toThrow();
+  changePin(sql, "987543", "");
+  expect(shouldLock(backgroundPolicy(sql), false, 600000)).toBe(false);
+  expect(shouldLock(backgroundPolicy(sql), true, 0)).toBe(true);
+});
+test("PIN and biometric screens offer only enabled methods and clear the PIN when switching", async () => {
+  const initial = AppState.currentState;
+  AppState.currentState = "active";
+  try {
+    const unlock = jest.fn();
+    const view = await render(
+      <UnlockScreen sql={sql} biometric unlock={unlock} />,
+    );
+    expect(screen.queryByText("Use PIN instead")).toBeNull();
+    jest
+      .mocked(authenticate)
+      .mockResolvedValueOnce({ ok: false, message: "Cancelled" });
+    await fireEvent.press(screen.getByText("Unlock with biometrics"));
+    expect(unlock).not.toHaveBeenCalled();
+    changePin(sql, "", "934855");
+    await view.rerender(<UnlockScreen sql={sql} biometric unlock={unlock} />);
+    await fireEvent.press(screen.getByText("Use PIN instead"));
+    await fireEvent.changeText(screen.getByLabelText("PIN"), "934855");
+    await fireEvent.press(screen.getByText("Use biometrics instead"));
+    await fireEvent.press(screen.getByText("Use PIN instead"));
+    expect(screen.getByLabelText("PIN").props.value).toBe("");
+    await view.rerender(
+      <UnlockScreen key="pin" sql={sql} biometric={false} unlock={unlock} />,
+    );
+    expect(screen.queryByText("Use biometrics instead")).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText("PIN"), "111111");
+    await fireEvent.press(screen.getByText("Unlock with PIN"));
+    expect(screen.getByText(/Incorrect PIN/)).toBeTruthy();
+    expect(unlock).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText("PIN"), "934855");
+    await fireEvent.press(screen.getByText("Unlock with PIN"));
+    expect(unlock).toHaveBeenCalledTimes(1);
+  } finally {
+    AppState.currentState = initial;
+  }
+});
+test("launch only needs verification and disabling biometrics leaves a PIN intact", async () => {
+  const initial = AppState.currentState;
+  AppState.currentState = "active";
+  try {
+    const session = value();
+    session.p.lock = true;
+    session.edit = jest.fn();
+    changePin(sql, "", "817345");
+    await render(
+      <Session.Provider value={session}>
+        <AppLockSettings />
+      </Session.Provider>,
+    );
+    await fireEvent.press(screen.getByText("Only on launch"));
+    expect(backgroundPolicy(sql).launchOnly).toBe(false);
+    await fireEvent.changeText(screen.getByLabelText("Current PIN"), "817345");
+    await fireEvent.press(screen.getByText("Confirm PIN"));
+    expect(backgroundPolicy(sql).launchOnly).toBe(true);
+    jest.mocked(authenticate).mockResolvedValueOnce({ ok: true });
+    await fireEvent.press(screen.getByText("Disable biometric lock"));
+    expect(session.edit).toHaveBeenCalledWith(
+      expect.objectContaining({ lock: false }),
+    );
+    expect(requiresUnlock(policy(sql), false)).toBe(true);
+  } finally {
+    AppState.currentState = initial;
+  }
 });

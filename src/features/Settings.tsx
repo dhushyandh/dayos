@@ -8,7 +8,6 @@ import {
   Clock3,
   BookOpen,
   Palette,
-  LockKeyhole,
   Check,
   Camera,
   UserRound,
@@ -56,7 +55,7 @@ import {
 } from "../shared/ui";
 import { brand, Brand } from "../shared/Brand";
 import { Pick } from "./finance/TransactionForm";
-import { BiometricButton } from "../shared/BiometricButton";
+import { AppLockSettings } from "./AppLockSettings";
 
 export const groups = [
   "Profile",
@@ -418,18 +417,7 @@ export function Settings({
   if (group === "Privacy")
     return (
       <>
-        <Type>
-          Keep a verified external backup. There is no PIN or passphrase reset.
-        </Type>
-        <OptionRow
-          icon={LockKeyhole}
-          label="PIN & auto-lock"
-          onPress={() => show("Security")}
-        />
-        <BiometricButton
-          purpose={p.lock ? "Disable biometric lock" : "Enable biometric lock"}
-          onVerified={() => edit({ ...p, lock: !p.lock })}
-        />
+        <AppLockSettings />
         <OptionRow
           icon={Palette}
           label="Balance visibility & appearance"

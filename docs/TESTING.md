@@ -206,3 +206,10 @@ Use a dedicated test device and disposable records. Leave the owner's installati
 3. Grant notifications once. After 09:00 add a reminder and check the proposed future time. Reject a past time and an elapsed one-off event lead. Verify delivery with the screen locked, snooze, open the correct record, then reschedule and confirm no stale or duplicate alert. Repeat with permission denied and after reboot.
 4. In Weekly review move overdue and undated tasks to today, tomorrow and a chosen date. Check counts, project, checklist, recurrence and alert times. Near midnight verify that a failed batch leaves all records untouched. Cross midnight and inspect both Today and Planner.
 5. Only on a separate empty test workspace, load sample data, then add a manual item. Verify both appear. Do not use Clear data to remove individual samples.
+
+### December 19 · App lock acceptance (physical Android pending)
+
+1. Start with an existing PIN and one-minute auto-lock. Verify the upgrade leaves both unchanged. Background for 45 seconds and then 65 seconds. Repeat with immediate, five-minute and fifteen-minute delays. Confirm elapsed time is counted only while away.
+2. Under More → Security & privacy select Only on launch. Cancel verification, then confirm the previous delay still applies. Verify with a valid PIN or biometrics. Return after several minutes with the process alive and check that the same page remains visible. Force-stop and reopen to verify the cold-start gate.
+3. Test PIN only, biometric only, both and neither. Cancel Android authentication and check that access stays blocked. Switch between methods, background the PIN screen and verify typed digits are cleared. Confirm incorrect PIN throttling, successful retry and that removing one method leaves the other active.
+4. Check the centered DayOS unlock card in light and dark mode with keyboard up, large text and TalkBack at 320–430 dp. The system biometric prompt follows Android's own layout. Verify existing encrypted records and the independent journal lock remain intact.

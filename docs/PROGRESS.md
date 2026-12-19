@@ -150,3 +150,10 @@ Release blocked and deadline at risk. The release command stopped at missing pla
 - Weekly review starts with overdue work, then prioritizes unscheduled tasks. Counts cover open tasks, including undated work outside Inbox status. Select shown tasks or long-press, then choose today, tomorrow or a date. Moving a repeating task resets its anchor. Rescheduling keeps any future alert time and shifts elapsed times to a valid suggestion. If no slot fits, the batch rolls back.
 - New or changed task reminders and single-event alerts reject elapsed times. Editing unrelated fields after a reminder fired remains possible. Repeating calendar events can retain past starts for future occurrences.
 - Kept opt-in Sample data, storage, SQLCipher and backup formats unchanged. Local checks passed for 236 mobile tests across 20 suites in Asia/Kolkata, TypeScript, ESLint, host storage and SQLCipher, release configuration and alignment fixtures. The affected 25-test suite passed again after import cleanup. Signed physical Android testing remains pending per TESTING.md. No APK or OTA published.
+
+### December 19 — App lock preferences and unlock screens
+
+- Security & privacy shows independent PIN and biometric states and actions. PIN removal requires the current PIN. Biometric changes require Android verification. Both off removes the app gate. The separate journal lock is unchanged.
+- Existing timeout choices remain in effect. The new Only on launch setting requires verification and skips background locking while the process survives. A fresh process still checks either configured method. The preference lives in local settings, outside portable backups. No migration, native dependency or OTA configuration change.
+- Centered light/dark unlock card with one active method, explicit switching, hidden PIN input, inline errors and clearing when leaving. The native biometric prompt remains system-managed.
+- Passed 239 mobile tests, TypeScript, ESLint, host storage, SQLCipher, release configuration and Android Hermes export. Physical Android authentication, lifecycle and visual checks remain pending in TESTING.md.

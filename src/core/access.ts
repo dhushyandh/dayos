@@ -1,3 +1,4 @@
+import { local, saveLocal } from "./local";
 import type { SQLiteDatabase as DB } from "expo-sqlite";
 import * as Secure from "expo-secure-store";
 import { randomUUID } from "expo-crypto";
@@ -13,14 +14,46 @@ export function policy(sql: DB) {
   if (!p) throw Error("Missing lock settings");
   return p;
 }
-export function setTimeoutMinutes(sql: DB, n: number) {
-  sql.runSync("UPDATE device_policy SET timeout=?", n);
+export const lockDelays = [
+  "Immediately",
+  "1 min",
+  "5 min",
+  "15 min",
+  "Only on launch",
+] as const;
+export type LockDelay = (typeof lockDelays)[number];
+export function setLockDelay(sql: DB, delay: LockDelay) {
+  sql.withTransactionSync(() => {
+    const launchOnly = delay === "Only on launch";
+    if (!launchOnly)
+      sql.runSync(
+        "UPDATE device_policy SET timeout=? WHERE id=1",
+        delay === "Immediately" ? 0 : parseInt(delay, 10),
+      );
+    saveLocal(sql, { ...local(sql), launchOnly });
+  });
+}
+export function backgroundPolicy(sql: DB) {
+  return { ...policy(sql), launchOnly: local(sql).launchOnly === true };
+}
+export function lockDelay(p: Policy & { launchOnly?: boolean }): LockDelay {
+  return p.launchOnly
+    ? "Only on launch"
+    : (lockDelays.find((x) => parseInt(x, 10) === p.timeout) ?? "Immediately");
 }
 export function requiresUnlock(p: Pick<Policy, "pin_id">, biometric: boolean) {
   return biometric || !!p.pin_id;
 }
-export function shouldLock(p: Policy, bio: boolean, away: number) {
-  return requiresUnlock(p, bio) && (away < 0 || away >= p.timeout * 60000);
+export function shouldLock(
+  p: Policy & { launchOnly?: boolean },
+  bio: boolean,
+  away: number,
+) {
+  return (
+    !p.launchOnly &&
+    requiresUnlock(p, bio) &&
+    (away < 0 || away >= p.timeout * 60000)
+  );
 }
 const key = (id: string) => "dayos.pin." + id;
 export function verifyPin(sql: DB, pin: string, now = Date.now()) {

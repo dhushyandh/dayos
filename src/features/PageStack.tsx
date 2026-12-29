@@ -80,6 +80,7 @@ const quick = [
     [
       ["Task", SquareCheck],
       ["Event", CalendarPlus],
+      ["Alarm", Bell],
       ["Reminder", Bell],
       ["Project", Folder],
     ],
@@ -471,7 +472,7 @@ function PageScreen({ active, menu }: { active: boolean; menu?: ReactNode }) {
             <Insights />
           ) : mode === "Search" ? (
             <Search sheet />
-          ) : mode === "Event" || mode === "Reminder" ? (
+          ) : mode === "Event" || mode === "Alarm" || mode === "Reminder" ? (
             <EventForm key={target ?? "event"} done={done} />
           ) : mode === "Notice" || mode === "Payment review" ? (
             <Review key={target} done={done} />

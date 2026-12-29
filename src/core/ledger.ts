@@ -148,6 +148,20 @@ export function balances(sql: SQLiteDatabase) {
   );
   return new Map(rows.map((r) => [r.account, BigInt(r.delta)]));
 }
+export function recentPurposes(sql: SQLiteDatabase, account: string) {
+  return sql.getAllSync<{
+    description: string;
+    category: string | null;
+    method: Draft["method"];
+  }>(
+    `SELECT description,category,method FROM (
+ SELECT description,category,method,created,row_number() OVER (PARTITION BY lower(description) ORDER BY created DESC,rowid DESC) AS rank
+ FROM (SELECT rowid,description,category,method,created FROM ledger
+ WHERE kind='Expense' AND account=? AND description<>'' ORDER BY created DESC,rowid DESC LIMIT 40)
+ ) WHERE rank=1 ORDER BY created DESC LIMIT 3`,
+    account,
+  );
+}
 export function saveTransaction(
   sql: SQLiteDatabase,
   d: Draft,

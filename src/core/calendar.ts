@@ -82,6 +82,20 @@ export function fresh(day: string, lead = "Off"): EventDraft {
     offsets: times.filter((x) => x === lead),
   };
 }
+// Alarms use calendar storage so edits, deletion, snooze and backup stay in sync.
+export function alarmDraft(d: EventDraft): EventDraft {
+  if (!dateValid(d.start) || !clock(d.starts))
+    throw new InputError("Choose a date and time.");
+  const end = new Date(d.start + "T" + d.starts);
+  end.setTime(end.getTime() + 60000);
+  return {
+    ...d,
+    category: "Reminder",
+    end: localDay(end),
+    ends: end.toTimeString().slice(0, 5),
+    offsets: ["At start"],
+  };
+}
 export function suggestSlot(d: EventDraft, now = Date.now()): EventDraft {
   if (d.start !== localDay(new Date(now)) || !d.starts || d.start !== d.end)
     return d;

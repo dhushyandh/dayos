@@ -225,6 +225,14 @@ test("budget alerts claim once under concurrent reconciliation and retry after f
   expect(crossings(sql, today)).toHaveLength(2);
   await Promise.all([syncReminders(sql, today), syncReminders(sql, today)]);
   expect(N.scheduleNotificationAsync).toHaveBeenCalledTimes(3);
+  expect(N.scheduleNotificationAsync).toHaveBeenCalledWith(
+    expect.objectContaining({
+      content: expect.objectContaining({
+        sound: "default",
+        categoryIdentifier: "dayos_Budget",
+      }),
+    }),
+  );
   expect(crossings(sql, today)).toHaveLength(0);
 });
 test("reminders omit completed goals and paused bills", () => {

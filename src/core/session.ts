@@ -44,6 +44,7 @@ type Mode =
   | "Security"
   | "Backups"
   | "Alerts"
+  | "Alarm"
   | "Reminder"
   | "Savings contribution"
   | "Finance menu"
@@ -69,7 +70,12 @@ export type PageParams = {
   target?: string;
   initialProject?: string;
   initialDay?: string;
-  seed?: { title: string; notes?: string[]; description?: string };
+  seed?: {
+    title: string;
+    priority?: import("./tasks").Task["priority"];
+    notes?: string[];
+    description?: string;
+  };
   purpose?: Appointment;
   entry?: Transaction;
   duplicate: boolean;
@@ -113,6 +119,7 @@ function visit(state: Navigation, params: Partial<PageParams>) {
       p.initialProject === next.initialProject &&
       p.initialDay === next.initialDay &&
       p.seed?.title === next.seed?.title &&
+      p.seed?.priority === next.seed?.priority &&
       p.seed?.notes?.[0] === next.seed?.notes?.[0] &&
       p.purpose === next.purpose,
   );

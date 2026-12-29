@@ -34,7 +34,7 @@ export function schedule(sql: DB, day: string) {
   );
 }
 export function checklist(sql: DB, day: string) {
-  const rows = tasks(sql, day, { view: "Today", manual: true });
+  const rows = tasks(sql, day, { view: "Today" });
   return {
     rows,
     done: rows.filter((r) => r.done).length,

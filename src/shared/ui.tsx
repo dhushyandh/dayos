@@ -1,3 +1,4 @@
+import { Lake, frost } from "./Lake";
 import { CalendarPicker } from "./CalendarPicker";
 import { TimePicker } from "./TimePicker";
 import { displayDate, editDate } from "../core/dateInput";
@@ -44,30 +45,30 @@ export const art = {
   hills: require("../../assets/hills.webp"),
 };
 const light = {
-  bg: "#F9F1E7",
-  paper: "#FFFBF6",
-  ink: "#29211D",
-  sub: "#6D6157",
-  line: "#E7D9CB",
+  bg: "#EDF3FA",
+  paper: "#FBFDFF",
+  ink: "#101D34",
+  sub: "#485972",
+  line: "#CFDCEB",
   accent: "#93482F",
   clay: "#B96C50",
   sage: "#577256",
   sky: "#46748A",
   lavender: "#796399",
-  muted: "#F1E6DA",
+  muted: "#E1EAF5",
 };
 const dark = {
-  bg: "#1C1917",
-  paper: "#27221E",
-  ink: "#F4EDE2",
-  sub: "#C2B6A9",
-  line: "#51463C",
+  bg: "#081325",
+  paper: "#13233C",
+  ink: "#F4F8FF",
+  sub: "#BBCDE4",
+  line: "#344861",
   accent: "#DDA58D",
   clay: "#DDA58D",
   sage: "#B4C2AD",
   sky: "#ADCBD9",
   lavender: "#B9AED5",
-  muted: "#322B26",
+  muted: "#203450",
 };
 type Display = Appearance & {
   haptics?: boolean;
@@ -131,9 +132,10 @@ export function Page({
       edges={tabs ? ["top", "left", "right"] : undefined}
       style={{
         flex: 1,
-        backgroundColor: mobile && !c.night ? "#F9F1E7" : c.bg,
+        backgroundColor: c.bg,
       }}
     >
+      {tabs && <Lake night={c.night} soft />}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="height">
         <ScrollView
           keyboardShouldPersistTaps="handled"
@@ -244,10 +246,7 @@ export function FormGroup({ children }: { children: ReactNode }) {
       style={{
         padding: compact ? 12 : 16,
         gap: compact ? 12 : 16,
-        borderRadius: 21,
-        backgroundColor: c.paper,
-        borderWidth: 1,
-        borderColor: c.line + "AD",
+        ...frost(c.night),
         shadowColor: "#673F27",
         shadowOffset: { width: 0, height: 3 },
         shadowOpacity: c.night ? 0 : 0.055,
@@ -590,7 +589,7 @@ export function Dropdown<T extends string>({
           }
         }}
         style={({ pressed }) => ({
-          backgroundColor: pressed ? c.muted : c.night ? c.bg : "#FFFDFA",
+          backgroundColor: pressed ? c.muted : c.night ? c.bg : "#FBFDFF",
           borderRadius: 14,
           borderWidth: 1.25,
           borderColor: open ? c.accent : c.night ? "#66584C" : "#DCCBBC",
@@ -778,7 +777,7 @@ export function Field({
                 : "#DCCBBC",
           borderRadius: 14,
           paddingHorizontal: 13,
-          backgroundColor: c.night ? c.bg : focused ? "#FFFFFF" : "#FFFDFA",
+          backgroundColor: c.night ? c.bg : focused ? "#FFFFFF" : "#FBFDFF",
           shadowColor: c.accent,
           shadowOffset: { width: 0, height: 1 },
           shadowOpacity: focused ? 0.12 : 0,

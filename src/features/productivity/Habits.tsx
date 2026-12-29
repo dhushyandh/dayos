@@ -49,6 +49,7 @@ import { preferences } from "../../core/focus";
 import { colours } from "../../core/tasks";
 import { plus, endOfMonth } from "../../core/planning";
 import { dateValid, message, shift } from "../../core/ledger";
+import { enabled } from "../../core/local";
 import { reminders } from "../../core/device";
 const icons = {
   Book: BookOpen,
@@ -231,10 +232,20 @@ export function HabitForm({
       {d.reminder ? (
         <>
           <Field
-            label="Reminder · HH:mm"
+            label="Habit alert · HH:mm"
             value={d.reminder}
             onChangeText={(reminder) => patch({ reminder })}
           />
+          <Choices
+            values={["07:00", "13:00", "19:00"]}
+            value={d.reminder}
+            set={(reminder) => patch({ reminder })}
+          />
+          <Type kind="small" tone="sub">
+            {enabled(sql, "routine")
+              ? "Only on scheduled days, while the habit is unfinished."
+              : "Routine alerts are paused. Open Alerts → Settings to enable them."}
+          </Type>
           <Button
             label="Remove reminder"
             quiet
@@ -243,7 +254,7 @@ export function HabitForm({
         </>
       ) : (
         <Button
-          label="Add reminder"
+          label="Add habit alert"
           quiet
           onPress={async () => {
             try {

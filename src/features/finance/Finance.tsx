@@ -1,3 +1,5 @@
+import { enabled as alertsEnabled } from "../../core/local";
+import { frost } from "../../shared/Lake";
 import { saved } from "../../shared/feedback";
 import { Label, Card, row } from "../../shared/Mobile";
 import { type ReactNode } from "react";
@@ -366,6 +368,13 @@ function Budgets({ month }: { month: string }) {
             Change from prior period · {fmt(b.change)}
           </Type>
           <Type kind="small">Notify me at</Type>
+          <Type kind="small" tone="sub">
+            {!alertsEnabled(sql, "finance")
+              ? "Finance alerts are paused in Alerts → Settings."
+              : b.alerts
+                ? "One alert per selected threshold for this budget."
+                : "Choose when DayOS should warn you about spending."}
+          </Type>
           <Row>
             {thresholds.map((t, i) => (
               <Button
@@ -875,7 +884,7 @@ export function Finance() {
   const selectPeriod = <Month month={month} offset={offset} move={move} />;
   return (
     <Page tabs mobile key={section}>
-      <View style={{ ...row, gap: 4 }}>
+      <View style={{ ...row, ...frost(color.night), padding: 9, gap: 4 }}>
         <Pressable
           accessibilityLabel="Finance menu"
           accessibilityRole="button"

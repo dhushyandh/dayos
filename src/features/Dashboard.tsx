@@ -1,3 +1,4 @@
+import { Lake, frost } from "../shared/Lake";
 import { useClock } from "../shared/useClock";
 import { Label, row, shadow, center } from "../shared/Mobile";
 import { useEffect, useState, type ReactNode } from "react";
@@ -25,7 +26,7 @@ import {
   ArrowRightLeft,
   Receipt,
   Wallet,
-  CalendarPlus,
+  AlarmClock,
   Calendar,
   CalendarDays,
   SquareCheck,
@@ -119,14 +120,12 @@ export function Header({
   wide: boolean;
 }) {
   const {
-      p,
       c: { sql },
     } = useSession(),
     c = useColors(),
     show = useSheet((s) => s.show),
     photo = avatar(sql),
     count = unread(sql),
-    hour = date.getHours(),
     format = local(sql).date,
     day = localDay(date);
   const label =
@@ -141,10 +140,10 @@ export function Header({
               month: "long",
             })
             .toUpperCase();
-  const hit = { ...center, width: 44, minHeight: 48 };
+  const hit = { ...center, width: 44, minHeight: 44 };
   return (
     <View>
-      <View style={row}>
+      <View style={[row, { ...frost(c.night), paddingHorizontal: 6 }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Explore DayOS"
@@ -217,7 +216,7 @@ export function Header({
       </View>
       <View
         style={{
-          minHeight: planner ? 77 : 94,
+          minHeight: planner ? 77 : 104,
           paddingHorizontal: 6,
           justifyContent: "center",
           gap: 5,
@@ -248,15 +247,11 @@ export function Header({
           </>
         ) : (
           <>
-            <Label font="Bold" size={12} color={c.accent}>
+            <Label font="Bold" size={wide ? 36 : 30}>
+              Today
+            </Label>
+            <Label font="Bold" size={13}>
               {label}
-            </Label>
-            <Label font="Serif" size={wide ? 27 : 24}>
-              Good {hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}
-              , {p.name}.
-            </Label>
-            <Label size={14} color={c.sub}>
-              Here’s your day at a glance.
             </Label>
           </>
         )}
@@ -306,16 +301,16 @@ export function TabsRow({
               gap: 4,
               minHeight: 44,
               paddingHorizontal: 5,
-              backgroundColor: x === current ? "#503628" : c.paper,
+              backgroundColor: x === current ? "#193458" : c.paper,
               borderRadius: 23,
             }}
           >
             {Symbol && (width >= 375 * fontScale || small) && (
-              <Symbol size={15} color={x === current ? "#fff7ef" : c.ink} />
+              <Symbol size={15} color={x === current ? "#FFFFFF" : c.ink} />
             )}
             <Label
               font="Bold"
-              color={x === current ? "#fff7ef" : c.ink}
+              color={x === current ? "#FFFFFF" : c.ink}
               size={width > 370 ? 14 : 12}
               style={{ flexShrink: 1, textAlign: "center" }}
             >
@@ -342,7 +337,8 @@ export function Balance({
     hidden = useStyle().balances === "Hidden",
     list = wallets.filter((a) => !a.archived),
     total = list.reduce((v, a) => v + a.balance, 0n),
-    { income, spent, net } = report(sql, day.slice(0, 7)),
+    { income, spent, net, budgets } = report(sql, day.slice(0, 7)),
+    budget = budgets.find((b) => !b.category),
     cream = "#fff9ef",
     Icon = hidden ? EyeOff : Eye;
   const fmt = (n: bigint) => (hidden ? "••••" : money(p.currency, n));
@@ -369,7 +365,9 @@ export function Balance({
     <View
       onLayout={(e) => set(e.nativeEvent.layout.width)}
       style={{
-        backgroundColor: "#48342b",
+        backgroundColor: "#102344",
+        borderColor: "#FFFFFF70",
+        borderWidth: 1,
         borderRadius: 23,
         paddingHorizontal: 16,
         paddingVertical: 12,
@@ -378,7 +376,8 @@ export function Balance({
     >
       <Image
         accessible={false}
-        source={require("../../assets/espresso.webp")}
+        source={require("../../assets/lake-1.webp")}
+        blurRadius={5}
         resizeMode="stretch"
         style={{
           position: "absolute",
@@ -504,6 +503,33 @@ export function Balance({
             </View>
           ))}
       </View>
+      {budget && !hidden && (
+        <View style={{ marginTop: 12, gap: 7 }}>
+          <Label color={cream} font="Bold" size={13}>
+            Monthly budget · {String(budget.percent)}% used ·{" "}
+            {budget.remaining < 0n
+              ? fmt(-budget.remaining) + " over"
+              : fmt(budget.remaining) + " left"}
+          </Label>
+          <View
+            style={{ backgroundColor: "#FFFFFF35", borderRadius: 4, height: 5 }}
+          >
+            <View
+              style={{
+                backgroundColor:
+                  budget.percent >= 100n
+                    ? "#FF957B"
+                    : budget.percent >= 80n
+                      ? "#FFDA95"
+                      : "#B3DEF8",
+                borderRadius: 4,
+                height: 5,
+                width: `${budget.width}%`,
+              }}
+            />
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -521,9 +547,9 @@ export function Actions({ finance = false }: { finance?: boolean }) {
       ] as const)
     : ([
         ["Expense", Wallet, c.accent, "Expense"],
-        ["Income", ArrowUpRight, c.sage, "Income"],
-        ["Task", SquareCheck, c.lavender, "Task"],
-        ["Event", CalendarPlus, c.sky, "Event"],
+        ["Task", SquareCheck, c.sage, "Task"],
+        ["Alarm", AlarmClock, c.lavender, "Alarm"],
+        ["Journal", BookOpen, c.sky, "Journal"],
       ] as const);
   return (
     <View
@@ -920,7 +946,7 @@ export function Tile({
                 accessibilityLabel={"Edit " + t.title}
                 onPress={() => editor("Task", t.id)}
               >
-                {planner ? (
+                {planner || t.priority !== "Normal" ? (
                   <Label
                     color={c.accent}
                     style={{
@@ -1035,6 +1061,7 @@ export function Tile({
     );
   }
   if (name === "Habits") {
+    const clockStyle = style.clock;
     const { rows, done } = routines(sql, day);
     return (
       <>
@@ -1081,6 +1108,11 @@ export function Tile({
                     <Label lines={2} size={13} font="Bold">
                       {h.name}
                     </Label>
+                    {h.reminder && !done && (
+                      <Label color={c.sub}>
+                        {clockText(h.reminder, clockStyle)}
+                      </Label>
+                    )}
                     {target > 1 && (
                       <Label color={c.sub}>
                         {amount} / {target}
@@ -1231,16 +1263,16 @@ export function Dashboard({
   if (banner) groups.shift();
   const tile = {
     ...shadow,
-    backgroundColor: c.paper,
-    borderRadius: wide ? 20 : 18,
+    ...frost(c.night),
     padding: wide ? 14 : 12,
     gap: wide ? 9 : 8,
   };
   return (
     <SafeAreaView
       edges={["top", "left", "right"]}
-      style={{ flex: 1, backgroundColor: c.night ? c.bg : "#F9F1E7" }}
+      style={{ flex: 1, backgroundColor: c.bg }}
     >
+      <Lake night={c.night} soft />
       <ScrollView
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
         contentContainerStyle={{
@@ -1252,10 +1284,49 @@ export function Dashboard({
           alignSelf: "center",
         }}
       >
-        <Header date={date} onMenu={onMenu} wide={wide} />
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 620,
+            overflow: "hidden",
+          }}
+        >
+          <Lake night={c.night} />
+          <View
+            style={{
+              position: "absolute",
+              top: 278,
+              bottom: 0,
+              left: 0,
+              right: 0,
+              overflow: "hidden",
+            }}
+          >
+            <View
+              style={{
+                position: "absolute",
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 620,
+              }}
+            >
+              <Lake night={c.night} soft vivid />
+            </View>
+          </View>
+        </View>
+        <View style={{ minHeight: 285 }}>
+          <Header date={date} onMenu={onMenu} wide={wide} />
+        </View>
         <View style={{ gap }}>
+          <View style={{ ...tile, marginTop: -16 }}>
+            <Actions />
+          </View>
           {banner && <Balance day={day} />}
-          <Actions />
           {groups.map((group) => {
             const first = group[0];
             if (!first) return null;

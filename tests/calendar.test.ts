@@ -1,4 +1,4 @@
-import { nextAction, schedule } from "../src/core/dashboard";
+import { nextAction, schedule, checklist } from "../src/core/dashboard";
 import {
   local,
   saveLocal,
@@ -11,6 +11,7 @@ import type { SQLiteDatabase } from "expo-sqlite";
 import { migrations } from "../src/core/migrations";
 import {
   agenda,
+  alarmDraft,
   suggestSlot,
   checkEventReminders,
   eventFire,
@@ -442,4 +443,41 @@ test("dismissing a merged quiet-hours alert suppresses its duplicate on refresh"
   await reconcile(sql, "calendar", jobs, true, now);
   expect(N.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
   expect(N.cancelScheduledNotificationAsync).toHaveBeenCalledWith(jobs[0]!.id);
+});
+
+test("one minute alarm crosses midnight, schedules sound and rejects elapsed times", async () => {
+  const alarm = alarmDraft(draft({ starts: "23:59" }));
+  expect(alarm).toMatchObject({
+    starts: "23:59",
+    end: "2026-12-20",
+    ends: "00:00",
+    offsets: ["At start"],
+  });
+  expect(() =>
+    checkEventReminders(alarm, undefined, new Date(day + "T23:59").getTime()),
+  ).toThrow();
+  expect(() => alarmDraft(draft({ starts: "24:04" }))).toThrow();
+  saveEvent(sql, alarm);
+  const jobs = calendarJobs(sql, now);
+  expect(jobs).toHaveLength(1);
+  await reconcile(sql, "calendar", jobs, true, now);
+  expect(N.scheduleNotificationAsync).toHaveBeenCalledWith(
+    expect.objectContaining({
+      content: expect.objectContaining({
+        sound: "default",
+        categoryIdentifier: "dayos_Event",
+      }),
+      trigger: expect.objectContaining({ channelId: "calendar" }),
+    }),
+  );
+});
+test("Today puts urgent tasks before lower priorities", () => {
+  for (const priority of ["Low", "High", "Urgent", "Normal"] as const)
+    saveTask(sql, "p", { ...blank(day), title: priority, priority }, day);
+  expect(checklist(sql, day).rows.map((t) => t.priority)).toEqual([
+    "Urgent",
+    "High",
+    "Normal",
+    "Low",
+  ]);
 });

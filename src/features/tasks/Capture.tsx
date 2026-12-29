@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useSheet, useSession, localDay } from "../../core/session";
 import { local } from "../../core/local";
-import { blank, saveTask } from "../../core/tasks";
+import { blank, saveTask, levels } from "../../core/tasks";
 import { message } from "../../core/ledger";
 import { plus } from "../../core/planning";
 import { Button, Choices, Field, Type, Row } from "../../shared/ui";
@@ -10,7 +10,8 @@ import { saved } from "../../shared/feedback";
 export function Capture() {
   const { c, p, refresh } = useSession(),
     { back, editor } = useSheet();
-  const [title, set] = useState(""),
+  const [priority, setPriority] = useState(() => local(c.sql).priority),
+    [title, set] = useState(""),
     [when, choose] = useState<"Inbox" | "Today" | "Tomorrow">("Today"),
     [error, warn] = useState("");
   const busy = useRef(false);
@@ -19,7 +20,7 @@ export function Capture() {
     const today = localDay(new Date()),
       due = when === "Inbox" ? "" : when === "Today" ? today : plus(today, 1);
     if (details) {
-      editor("Task", undefined, undefined, due, undefined, { title });
+      editor("Task", undefined, undefined, due, undefined, { title, priority });
       return;
     }
     if (!title.trim()) {
@@ -28,12 +29,7 @@ export function Capture() {
     }
     busy.current = true;
     try {
-      saveTask(
-        c.sql,
-        p.id,
-        { ...blank(due), title, priority: local(c.sql).priority },
-        today,
-      );
+      saveTask(c.sql, p.id, { ...blank(due), title, priority }, today);
     } catch (e) {
       busy.current = false;
       warn(message(e));
@@ -69,6 +65,8 @@ export function Capture() {
             ? "Unscheduled · Find it in Weekly review."
             : "Appears in tomorrow’s plan."}
       </Type>
+      <Type kind="small">Priority</Type>
+      <Choices values={levels} value={priority} set={setPriority} />
       {!!error && <Type tone="accent">{error}</Type>}
       <Row>
         <Button label="Add task" onPress={() => capture(false)} />

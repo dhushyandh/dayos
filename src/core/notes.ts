@@ -278,10 +278,10 @@ export function attachNote(
 }
 export const moods = ["Great", "Good", "Okay", "Low", "Difficult"] as const;
 export const prompts = {
-  highlights: "Highlights",
+  reflection: "How did your day go?",
+  highlights: "What stood out?",
   gratitude: "Gratitude",
   achievements: "Achievements",
-  reflection: "Reflections",
 };
 export type Journal = {
   id: string;

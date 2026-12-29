@@ -28,6 +28,7 @@ import { useSession, useSheet, localDay } from "../../core/session";
 import {
   agenda,
   suggestSlot,
+  alarmDraft,
   Item,
   events,
   saveEvent,
@@ -39,7 +40,8 @@ import {
   categories,
   times,
 } from "../../core/calendar";
-import { prefs } from "../../core/notices";
+import { enabled } from "../../core/local";
+import { prefs, quiet } from "../../core/notices";
 import { shift, message, dateValid } from "../../core/ledger";
 import { plus, endOfMonth } from "../../core/planning";
 import { rules, colours, projects } from "../../core/tasks";
@@ -377,7 +379,7 @@ export function EventForm({ done }: { done: () => void }) {
         suggestSlot({
           ...fresh(initialDay || localDay(new Date()), prefs(sql).lead),
           project: initialProject ?? null,
-          ...(mode === "Reminder"
+          ...(mode === "Reminder" || mode === "Alarm"
             ? { category: "Reminder" as const, offsets: ["At start" as const] }
             : {}),
           ...(initialProject && purpose
@@ -393,6 +395,7 @@ export function EventForm({ done }: { done: () => void }) {
     { step, openStep, back: goBack } = useSheet(),
     [error, warn] = useState("");
   const access = useNotificationAccess(d.offsets.length > 0);
+  const [simple, setSimple] = useState(mode === "Alarm" && !target);
   const [timed, timing] = useState(!!d.starts);
   const wide = useWindowDimensions().width >= 560;
   if (target && !prior) return <Type>Event no longer available.</Type>;
@@ -453,6 +456,80 @@ export function EventForm({ done }: { done: () => void }) {
           }
         }}
       />
+    );
+
+  if (simple)
+    return (
+      <>
+        <Type kind="section">Set an alarm</Type>
+        <FormGroup>
+          <Field
+            label="Alarm name"
+            placeholder="Wake up, stretch, call home…"
+            value={d.title}
+            onChangeText={(title) => change({ title })}
+            maxLength={160}
+          />
+          <Field
+            label="Time (HH:MM)"
+            value={d.starts}
+            onChangeText={(starts) => change({ starts })}
+          />
+          <Field
+            label="Date (DD-MM-YYYY)"
+            value={d.start}
+            onChangeText={(start) => change({ start, end: start })}
+          />
+          <Dropdown
+            label="Repeat"
+            values={rules}
+            value={d.repeat}
+            set={(repeat) => change({ repeat })}
+          />
+        </FormGroup>
+        <Type tone="sub">
+          One notification per occurrence with a 10-minute snooze. Quiet hours
+          can delay it. Sound follows Android settings.
+        </Type>
+        {!enabled(sql, "calendar") && (
+          <Button
+            quiet
+            label="Calendar alerts paused · Open settings"
+            onPress={() => editor("Alert preferences")}
+          />
+        )}
+        {permissionControl}
+        {!!error && <Type tone="accent">{error}</Type>}
+        <Button
+          label="Set alarm"
+          icon={Bell}
+          onPress={() => {
+            try {
+              if (access !== "granted" || !enabled(sql, "calendar"))
+                return warn("Enable calendar notifications first.");
+              const next = alarmDraft({ ...d, starts: commitTime(d.starts) });
+              const fire = new Date(next.start + "T" + next.starts).getTime();
+              if (quiet(fire, prefs(sql)) !== fire)
+                return Alert.alert(
+                  "During quiet hours",
+                  "This alert will wait until quiet hours end.",
+                  [
+                    { text: "Change time" },
+                    { text: "Save anyway", onPress: () => commit(next) },
+                  ],
+                );
+              commit(next);
+            } catch (e) {
+              warn(message(e));
+            }
+          }}
+        />
+        <Button
+          quiet
+          label="More reminder options"
+          onPress={() => setSimple(false)}
+        />
+      </>
     );
   if (step)
     return (

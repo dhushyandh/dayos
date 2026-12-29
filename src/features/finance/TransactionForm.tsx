@@ -26,6 +26,7 @@ import {
   kinds,
   decimal,
   categorySave,
+  recentPurposes,
   message,
   saveTransaction,
   remove,
@@ -118,7 +119,12 @@ export function TransactionForm({
   const categories = sql.getAllSync<Category>(
     "SELECT id,name FROM categories ORDER BY name",
   );
+  const quick = d.kind === "Expense" && !entry && !receipt && !project;
+
+  const suggestions = quick ? recentPurposes(sql, d.account) : [];
   function save() {
+    if (quick && !d.description.trim() && !d.category)
+      return warn("Add a purpose or choose a category.");
     if (saving.current) return;
     saving.current = true;
     const next = { ...d, time: commitTime(d.time) };
@@ -186,6 +192,14 @@ export function TransactionForm({
                   ? { destination: x.id }
                   : {
                       account: x.id,
+                      ...(quick
+                        ? {
+                            method:
+                              active.find((a) => a.id === x.id)?.kind === "Cash"
+                                ? "Cash"
+                                : "UPI",
+                          }
+                        : {}),
                       destination: x.id === d.destination ? "" : d.destination,
                     },
               );
@@ -335,6 +349,7 @@ export function TransactionForm({
       <FormGroup>
         <Field
           prefix={p.currency === "INR" ? "₹" : p.currency}
+          autoFocus={quick && !d.amount}
           emphasis="amount"
           label={"Amount · " + p.currency}
           keyboardType={
@@ -350,7 +365,58 @@ export function TransactionForm({
             cash flow.
           </Type>
         )}
+        {quick && (
+          <>
+            <Field
+              label="What was it for?"
+              value={d.description}
+              placeholder="Lunch, petrol, groceries…"
+              maxLength={240}
+              onChangeText={(description) => change({ description })}
+            />
+            {!d.description && suggestions.length > 0 && (
+              <>
+                <Type kind="small" tone="sub">
+                  Use a recent purpose and payment method
+                </Type>
+                <View
+                  style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}
+                >
+                  {suggestions.map((x) => (
+                    <Button
+                      key={x.description}
+                      quiet
+                      label={x.description.slice(0, 24)}
+                      onPress={() =>
+                        change({
+                          description: x.description,
+                          method: x.method,
+                          category: x.category ?? "",
+                        })
+                      }
+                    />
+                  ))}
+                </View>
+              </>
+            )}
+            <OptionRow
+              icon={Tags}
+              label="Category"
+              detail={
+                categories.find((x) => x.id === d.category)?.name ?? "Optional"
+              }
+              onPress={() => openStep("Category")}
+            />
+            <Type kind="small" tone="sub">
+              {options.find((x) => x.id === d.account)?.name} · {d.method} ·{" "}
+              {displayDate(d.day)}
+            </Type>
+            {!!error && <Type tone="accent">{error}</Type>}
+            <Button icon={Check} label="Save expense" onPress={save} />
+          </>
+        )}
       </FormGroup>
+
       <View style={{ gap: 9 }}>
         <OptionRow
           icon={Wallet}
@@ -377,15 +443,17 @@ export function TransactionForm({
             </Type>
           )
         ) : (
-          <OptionRow
-            icon={Tags}
-            label="Category"
-            detail={
-              categories.find((x) => x.id === d.category)?.name ??
-              "Uncategorized"
-            }
-            onPress={() => openStep("Category")}
-          />
+          !quick && (
+            <OptionRow
+              icon={Tags}
+              label="Category"
+              detail={
+                categories.find((x) => x.id === d.category)?.name ??
+                "Uncategorized"
+              }
+              onPress={() => openStep("Category")}
+            />
+          )
         )}
         <OptionRow
           icon={CalendarDays}
@@ -394,22 +462,26 @@ export function TransactionForm({
           onPress={() => openStep("Entry options")}
         />
       </View>
-      <FormGroup>
-        <Field
-          icon={AlignLeft}
-          label="Description"
-          placeholder="Optional"
-          maxLength={240}
-          value={d.description}
-          onChangeText={(description) => change({ description })}
+      {!quick && (
+        <FormGroup>
+          <Field
+            icon={AlignLeft}
+            label="Description"
+            placeholder="Optional"
+            maxLength={240}
+            value={d.description}
+            onChangeText={(description) => change({ description })}
+          />
+        </FormGroup>
+      )}
+      {!quick && !!error && <Type tone="accent">{error}</Type>}
+      {!quick && (
+        <Button
+          icon={Check}
+          label={editing ? "Save changes" : "Save " + d.kind.toLowerCase()}
+          onPress={save}
         />
-      </FormGroup>
-      {!!error && <Type tone="accent">{error}</Type>}
-      <Button
-        icon={Check}
-        label={editing ? "Save changes" : "Save " + d.kind.toLowerCase()}
-        onPress={save}
-      />
+      )}
       {editing && (
         <>
           <Button

@@ -302,7 +302,7 @@ export function TaskForm({ done }: { done: () => void }) {
       : {
           ...blank(initialDay ?? today, initialProject),
           ...seed,
-          priority: local(c.sql).priority,
+          priority: seed?.priority ?? local(c.sql).priority,
         },
   );
   const { step, openStep, back: goBack } = useSheet(),

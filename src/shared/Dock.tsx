@@ -1,3 +1,4 @@
+import { Lake, frost } from "./Lake";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
 import { Animated, Pressable, View } from "react-native";
 import { useState, useEffect } from "react";
@@ -217,10 +218,11 @@ export function Dock({
         paddingTop: 6,
       }}
     >
+      <Lake night={c.night} soft vivid />
       <View
         style={{
           ...row,
-          gap: 10,
+          gap: 8,
           width: "100%",
           alignSelf: "center",
           maxWidth: 680,
@@ -232,10 +234,8 @@ export function Dock({
             ...shadow,
             flex: 1,
             padding: 4,
-            borderRadius: 31,
-            backgroundColor: c.paper,
-            borderWidth: 1,
-            borderColor: c.line,
+            ...frost(c.night),
+            borderRadius: 36,
           }}
         >
           <View
@@ -320,13 +320,19 @@ export function Dock({
               ...shadow,
               width: 56,
               height: 56,
+
+              ...frost(c.night),
               borderRadius: 28,
-              backgroundColor: chooseOpen ? c.accent : c.ink,
+              ...(chooseOpen ? { backgroundColor: c.accent } : {}),
               transform: [{ scale: fabScale }],
             }}
           >
             <Animated.View style={{ transform: [{ rotate: plusRotate }] }}>
-              <Plus size={25} color={c.paper} strokeWidth={2.2} />
+              <Plus
+                size={25}
+                color={chooseOpen ? c.paper : c.accent}
+                strokeWidth={2.2}
+              />
             </Animated.View>
           </Animated.View>
         </Pressable>

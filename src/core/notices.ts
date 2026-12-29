@@ -376,7 +376,12 @@ export async function reconcile(
         identifier: j.id,
         content: {
           title: "DayOS",
-          body: privateAlerts ? generic : bodies[j.kind],
+          sound: "default",
+          body: privateAlerts
+            ? generic
+            : j.kind === "Budget"
+              ? "A budget reached " + j.revision + "%."
+              : bodies[j.kind],
           categoryIdentifier: "dayos_" + j.kind,
           data: { job: j.id },
         },
@@ -429,7 +434,10 @@ async function setupChannels() {
   ] as const)
     await N.setNotificationChannelAsync(id, {
       name,
-      importance: AndroidImportance.DEFAULT,
+      importance:
+        id === "calendar" ? AndroidImportance.HIGH : AndroidImportance.DEFAULT,
+      sound: "default",
+      enableVibrate: true,
       lockscreenVisibility: AndroidNotificationVisibility.PRIVATE,
     });
   for (const kind of Object.keys(bodies)) {

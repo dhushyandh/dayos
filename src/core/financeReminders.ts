@@ -102,6 +102,7 @@ export function syncReminders(sql: DB, today: string) {
             identifier: job.id,
             content: {
               title: "DayOS",
+              sound: "default",
               body: local(sql).privateAlerts
                 ? "Open the app to review a reminder."
                 : "A budget reached " + t.threshold + "%.",

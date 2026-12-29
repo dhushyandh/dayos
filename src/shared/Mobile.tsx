@@ -1,3 +1,4 @@
+import { frost } from "./Lake";
 import { type ReactNode } from "react";
 import { View, Pressable, Text, type TextStyle } from "react-native";
 import { Menu, Search, Ellipsis } from "lucide-react-native";
@@ -5,7 +6,7 @@ import { useSheet } from "../core/session";
 import { useColors } from "./ui";
 export const row = { flexDirection: "row", alignItems: "center" } as const;
 export const shadow = {
-  shadowColor: "#62391b",
+  shadowColor: "#132C55",
   shadowOpacity: 0.09,
   shadowOffset: { width: 0, height: 2 },
   shadowRadius: 5,
@@ -51,9 +52,8 @@ export function Card({ children }: { children: ReactNode }) {
       style={{
         ...shadow,
         padding: 15,
-        borderRadius: 20,
+        ...frost(c.night),
         gap: 11,
-        backgroundColor: c.paper,
       }}
     >
       {children}
@@ -72,7 +72,7 @@ export function MobileHeader({
   const hit = { ...center, width: 44, minHeight: 46 };
   return (
     <View>
-      <View style={{ ...row, marginHorizontal: -5, gap: 3 }}>
+      <View style={{ ...row, ...frost(c.night), paddingHorizontal: 6, gap: 3 }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Explore DayOS"

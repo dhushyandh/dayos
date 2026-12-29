@@ -272,6 +272,13 @@ test("calendar and countdown notifications are private and respond to progress",
     .mock.calls.map((c) => c[0]);
   expect(JSON.stringify(calls)).not.toContain("Call studio");
   expect(JSON.stringify(calls)).not.toContain("Read");
+  expect(
+    calls.some(
+      (r) =>
+        r.content.categoryIdentifier === "dayos_Habit" &&
+        r.content.sound === "default",
+    ),
+  ).toBe(true);
   respond(sql, jobs[1]!.id, "open");
   expect(useSheet.getState()).toMatchObject({
     mode: "Habits",

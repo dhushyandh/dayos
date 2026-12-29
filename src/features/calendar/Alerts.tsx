@@ -212,13 +212,17 @@ export function Alerts({ settings = false }: { settings?: boolean }) {
           />
           <Button
             quiet
-            label="Send test notification"
-            disabled={!allowed || !optionsLocal.alerts}
+            label="Test notification sound"
+            disabled={!allowed || !enabled(sql, "calendar")}
             onPress={async () => {
               try {
                 await N.scheduleNotificationAsync({
-                  content: { title: "DayOS", body: "Test reminder" },
-                  trigger: null,
+                  content: {
+                    title: "DayOS",
+                    body: "Test reminder",
+                    sound: "default",
+                  },
+                  trigger: { channelId: "calendar" },
                 });
                 report("Test requested. Check the notification shade.");
               } catch {

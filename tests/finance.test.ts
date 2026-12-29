@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from "expo-sqlite";
 import { migrations } from "../src/core/migrations";
 import {
   balances,
+  recentPurposes,
   renameAccount,
   report,
   archive,
@@ -227,4 +228,15 @@ test("SQL rejects broken transfers and rolls back failed edits", () => {
   ).toThrow();
   expect(rows()[0]).toEqual(before);
   expect(() => saveBudget(sql, "2026-12", "", "0")).toThrow();
+});
+test("recent purposes use only this wallet's expenses and retain the latest method", () => {
+  save({ description: "Lunch", method: "Cash" });
+  save({ description: "Lunch", method: "Card" });
+  save({ description: "Salary", kind: "Income" });
+  save({ description: "Travel", account: "b" });
+  save({});
+  expect(recentPurposes(sql, "a")).toEqual([
+    { description: "Lunch", method: "Card", category: null },
+  ]);
+  expect(rows()).toHaveLength(5);
 });
